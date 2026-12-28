@@ -7,6 +7,8 @@
 html[data-theme-style='liquid'] {
   --liquid-backdrop: blur(calc(var(--glass-alpha) * 16px)) saturate(calc(100% + var(--glass-alpha) * 60%));
   --liquid-refract-backdrop: url(#liquid-glass-refract) blur(calc(var(--glass-alpha) * 14px)) saturate(calc(100% + var(--glass-alpha) * 60%));
+  /* 仅二级弹窗在液态玻璃下的保底模糊（<15% 自动按 15% 计算） */
+  --popup-liquid-backdrop: blur(calc(var(--popup-alpha) * 16px)) saturate(calc(100% + var(--popup-alpha) * 60%));
 
   /* 绑定 --glass-alpha：0% 时为纯透明无底色水晶壳，往右拉平滑增加玻璃底色 */
   --journal-paper-bg: rgba(255, 255, 255, var(--glass-alpha));
@@ -33,6 +35,7 @@ html[data-theme-style='liquid'] {
 html.dark[data-theme-style='liquid'] {
   --liquid-backdrop: blur(calc(var(--glass-alpha) * 16px)) saturate(calc(100% + var(--glass-alpha) * 60%));
   --liquid-refract-backdrop: url(#liquid-glass-refract) blur(calc(var(--glass-alpha) * 14px)) saturate(calc(100% + var(--glass-alpha) * 60%));
+  --popup-liquid-backdrop: blur(calc(var(--popup-alpha) * 16px)) saturate(calc(100% + var(--popup-alpha) * 60%));
 
   /* 暗黑模式绑定 --glass-alpha：0% 时为纯透明水晶壳 */
   --journal-paper-bg: rgba(15, 23, 42, var(--glass-alpha));
@@ -155,19 +158,28 @@ html[data-theme-style='liquid'] .tool-btn {
   box-shadow: var(--journal-shadow) !important;
 }
 
-html[data-theme-style='liquid'] .status-pill,
-html[data-theme-style='liquid'] .summon-pill,
+/* 仅二级弹窗：液态玻璃下同样保底 15%（含点 ··· 弹出的 .VPMenu） */
 html[data-theme-style='liquid'] .dock-panel,
 html[data-theme-style='liquid'] .VPNavScreen,
+html[data-theme-style='liquid'] .VPMenu,
 html[data-theme-style='liquid'] .todo-popover,
 html[data-theme-style='liquid'] .speech-bubble {
+  background: var(--popup-bg) !important;
+  backdrop-filter: var(--popup-liquid-backdrop) !important;
+  -webkit-backdrop-filter: var(--popup-liquid-backdrop) !important;
+  border: 1px solid var(--journal-paper-border) !important;
+  box-shadow: var(--journal-hover-shadow) !important;
+}
+
+html[data-theme-style='liquid'] .status-pill,
+html[data-theme-style='liquid'] .summon-pill {
   background: var(--journal-paper-bg) !important;
   backdrop-filter: var(--liquid-backdrop) !important;
   -webkit-backdrop-filter: var(--liquid-backdrop) !important;
   box-shadow: var(--journal-hover-shadow) !important;
 }
 
-html[data-theme-style='liquid'] .VPNavScreen {
-  border-radius: 24px !important;
-  border: 1px solid var(--journal-paper-border) !important;
+html[data-theme-style='liquid'] .VPNavScreen,
+html[data-theme-style='liquid'] .VPMenu {
+  border-radius: 22px !important;
 }

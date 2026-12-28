@@ -171,7 +171,7 @@ function restartChatterTimer() {
   }, 28000)
 }
 
-// 拖拽处理（区分点击与拖动）
+// 拖拽处理（展开态看板娘 & 收起态胶囊均支持全屏自由拖拽，区分轻点与拖动）
 function onPointerDown(e: PointerEvent) {
   if (e.button !== 0) return
   isDragging.value = true
@@ -192,9 +192,11 @@ function onPointerMove(e: PointerEvent) {
   }
   if (!dragMoved) return
 
-  const maxX = Math.max(12, window.innerWidth - STAGE_WIDTH - 24)
-  const maxY = Math.max(0, window.innerHeight - STAGE_HEIGHT - 20)
-  posX.value = Math.min(maxX, Math.max(0, dragOrigX + dx))
+  const boxW = isHidden.value ? 128 : STAGE_WIDTH + 40
+  const boxH = isHidden.value ? 46 : STAGE_HEIGHT + 40
+  const maxX = Math.max(8, window.innerWidth - boxW - 8)
+  const maxY = Math.max(8, window.innerHeight - boxH - 8)
+  posX.value = Math.min(maxX, Math.max(8, dragOrigX + dx))
   posY.value = Math.min(maxY, Math.max(0, dragOrigY - dy))
 }
 
@@ -212,6 +214,8 @@ function onPointerUp(e: PointerEvent) {
     } catch {
       // 忽略
     }
+  } else if (isHidden.value) {
+    toggleHide()
   } else {
     playRandomAction()
   }
@@ -349,12 +353,32 @@ function notifyCompanionState() {
   )
 }
 
+function clampForExpanded(x: number, y: number): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x, y }
+  // 留出右侧 48px 给工具栏按钮、顶部 76px 给对话气泡与导航栏
+  const maxX = Math.max(12, window.innerWidth - STAGE_WIDTH - 48)
+  const maxY = Math.max(0, window.innerHeight - STAGE_HEIGHT - 76)
+  return {
+    x: Math.min(maxX, Math.max(12, x)),
+    y: Math.min(maxY, Math.max(0, y))
+  }
+}
+
 function toggleHide() {
   isHidden.value = !isHidden.value
   if (isHidden.value) {
     showTodo.value = false
     pixiApp?.ticker?.stop()
   } else {
+    // 展开时自动把位置丝滑调整到最合适的安全区域，避免看板娘/工具栏/气泡超出屏幕
+    const safe = clampForExpanded(posX.value, posY.value)
+    posX.value = safe.x
+    posY.value = safe.y
+    try {
+      localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(safe))
+    } catch {
+      // 忽略
+    }
     pixiApp?.ticker?.start()
     pixiApp?.renderer?.render(pixiApp.stage)
     say('我回来啦～继续陪你逛博客！', 3000)
@@ -472,15 +496,20 @@ onBeforeUnmount(() => {
   <div
     ref="dockRef"
     class="whale-dock"
+    :class="{ 'is-dragging': isDragging }"
     data-whale-companion="true"
     :style="{ left: `${posX}px`, bottom: `${posY}px` }"
   >
-    <!-- 折叠态迷你召唤按钮（仅桌面大屏显示；小屏/手机端已整合进右下角 ✦ 工具箱） -->
+    <!-- 折叠态迷你召唤按钮（按住可自由拖动到屏幕任意位置，轻点召唤看板娘） -->
     <button
       v-if="isHidden && !isPlayingGame && !isCompactScreen"
       type="button"
       class="summon-pill"
-      @click="toggleHide"
+      :class="{ 'is-dragging': isDragging }"
+      title="按住可自由拖动，轻点召唤看板娘"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
     >
       <span>✨</span>
       <span>召唤看板娘</span>
@@ -603,12 +632,21 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 45;
   pointer-events: none;
+  transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.whale-dock.is-dragging {
+  transition: none;
 }
 
 .summon-pill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
   pointer-events: auto;
-  margin-bottom: 18px;
-  margin-left: 6px;
+  margin: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -620,8 +658,15 @@ onBeforeUnmount(() => {
   color: var(--vp-c-text-1);
   font-size: 0.82rem;
   font-weight: 500;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.summon-pill.is-dragging {
+  cursor: grabbing;
+  transition: none;
 }
 
 .summon-pill:hover {

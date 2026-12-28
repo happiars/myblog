@@ -32,6 +32,10 @@
   /* 统一毛玻璃卡片变量（0% 时完全无底色且 blur(0px) 无模糊，往右拉同步起雾） */
   --glass-alpha: 0.15;
   --glass-blur: blur(calc(var(--glass-alpha) * 26px)) saturate(calc(100% + var(--glass-alpha) * 70%));
+  /* 仅二级弹窗使用：透明度 < 15% 时自动保底 15%，避免与底层卡片文字重影 */
+  --popup-alpha: max(var(--glass-alpha), 0.15);
+  --popup-bg: rgba(255, 255, 255, var(--popup-alpha));
+  --popup-blur: blur(calc(var(--popup-alpha) * 26px)) saturate(calc(100% + var(--popup-alpha) * 70%));
   --glass-drawer-bg: rgba(255, 255, 255, 0.92);
   --journal-paper-bg: rgba(255, 255, 255, var(--glass-alpha));
   --journal-paper-border: rgba(255, 255, 255, 0.82);
@@ -65,6 +69,9 @@
   --vp-c-brand-soft: rgba(125, 162, 255, 0.18);
 
   --glass-blur: blur(calc(var(--glass-alpha) * 26px)) saturate(calc(100% + var(--glass-alpha) * 65%));
+  --popup-alpha: max(var(--glass-alpha), 0.15);
+  --popup-bg: rgba(15, 23, 42, var(--popup-alpha));
+  --popup-blur: blur(calc(var(--popup-alpha) * 26px)) saturate(calc(100% + var(--popup-alpha) * 65%));
   --glass-drawer-bg: rgba(15, 23, 42, 0.92);
   --journal-paper-bg: rgba(15, 23, 42, var(--glass-alpha));
   --journal-paper-border: rgba(255, 255, 255, 0.15);
@@ -135,7 +142,7 @@ html.dark .wallpaper-veil {
   display: none !important;
 }
 
-/* 窄屏 / 移动端导航折叠页：改造为与右下角弹窗一致的右上角悬浮玻璃卡片 */
+/* 窄屏 / 移动端导航折叠页 & 顶部 ··· 下拉菜单：统一为二级弹窗玻璃卡片（<15% 自动保底 15%） */
 .VPNavScreen {
   top: calc(var(--vp-nav-height) + 10px) !important;
   right: 14px !important;
@@ -145,11 +152,29 @@ html.dark .wallpaper-veil {
   max-height: calc(100vh - var(--vp-nav-height) - 28px) !important;
   padding: 0 18px !important;
   border-radius: 22px !important;
-  background: var(--journal-paper-bg) !important;
+  background: var(--popup-bg) !important;
   border: 1px solid var(--journal-paper-border) !important;
   box-shadow: var(--journal-hover-shadow) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
+  backdrop-filter: var(--popup-blur) !important;
+  -webkit-backdrop-filter: var(--popup-blur) !important;
+}
+
+.VPMenu {
+  border-radius: 18px !important;
+  background: var(--popup-bg) !important;
+  border: 1px solid var(--journal-paper-border) !important;
+  box-shadow: var(--journal-hover-shadow) !important;
+  backdrop-filter: var(--popup-blur) !important;
+  -webkit-backdrop-filter: var(--popup-blur) !important;
+}
+
+/* 右下角与看板娘二级弹窗同样启用 <15% 自动保底 15% */
+.dock-panel,
+.todo-popover,
+.speech-bubble {
+  background: var(--popup-bg) !important;
+  backdrop-filter: var(--popup-blur) !important;
+  -webkit-backdrop-filter: var(--popup-blur) !important;
 }
 
 .VPNavScreen .container {
@@ -169,8 +194,7 @@ html.dark .wallpaper-veil {
   margin-top: 10px !important;
 }
 
-.VPSidebar,
-.VPMenu {
+.VPSidebar {
   background: var(--glass-drawer-bg) !important;
   backdrop-filter: blur(24px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(170%) !important;
