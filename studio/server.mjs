@@ -188,14 +188,35 @@ async function detectWindowsProxy() {
 }
 
 async function runGit(args, proxy = '') {
-  const finalArgs = proxy
-    ? ['-c', `http.proxy=${proxy}`, '-c', `https.proxy=${proxy}`, ...args]
-    : args
+  const extra = proxy
+    ? [
+        '-c', `http.proxy=${proxy}`,
+        '-c', `https.proxy=${proxy}`,
+        '-c', 'http.sslBackend=openssl',
+        '-c', 'http.version=HTTP/1.1'
+      ]
+    : ['-c', 'http.sslBackend=openssl', '-c', 'http.version=HTTP/1.1']
+  const finalArgs = [...extra, ...args]
   const { stdout, stderr } = await execFileAsync('git', finalArgs, {
     cwd: ROOT,
     timeout: 60000
   })
   return { stdout: stdout.trim(), stderr: stderr.trim() }
+}
+
+async function runGitWithRetry(args, proxy = '', retries = 2) {
+  let lastErr
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await runGit(args, proxy)
+    } catch (err) {
+      lastErr = err
+      if (i < retries) {
+        await new Promise((r) => setTimeout(r, 1200))
+      }
+    }
+  }
+  throw lastErr
 }
 
 const server = http.createServer(async (req, res) => {
@@ -360,9 +381,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (proxy) {
-        logs.push(`• 检测到代理：${proxy}`)
+        logs.push(`• 检测到代理：${proxy}（已启用 OpenSSL + HTTP/1.1 稳定模式）`)
       }
-      const p = await runGit(['push', 'origin', 'main'], proxy)
+      const p = await runGitWithRetry(['push', 'origin', 'main'], proxy, 2)
       logs.push('✓ git push origin main 成功！')
       if (p.stdout) logs.push(p.stdout)
       if (p.stderr) logs.push(p.stderr)
