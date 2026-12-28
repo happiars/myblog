@@ -27,6 +27,52 @@ const openWalletDay = ref<string | null>(null)
 const activeCardByDay = ref<Record<string, number>>({})
 let lastWheelTime = 0
 let wheelLockUntil = 0
+let activeScrubDay: string | null = null
+let activeScrubPointerId = -1
+
+function updateFromScrubber(day: string, total: number, el: HTMLElement, clientY: number) {
+  if (total <= 1) return
+  const rect = el.getBoundingClientRect()
+  const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(1, rect.height)))
+  const idx = Math.min(total - 1, Math.floor(ratio * total))
+  wheelLockUntil = Date.now() + 300
+  setSelectedIndex(day, idx, total)
+}
+
+function onScrubPointerDown(day: string, total: number, e: PointerEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  openWalletDay.value = day
+  activeScrubDay = day
+  activeScrubPointerId = e.pointerId
+  const el = e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  updateFromScrubber(day, total, el, e.clientY)
+}
+
+function onScrubPointerMove(day: string, total: number, e: PointerEvent) {
+  if (activeScrubDay !== day || e.pointerId !== activeScrubPointerId) return
+  e.preventDefault()
+  e.stopPropagation()
+  updateFromScrubber(day, total, e.currentTarget as HTMLElement, e.clientY)
+}
+
+function onScrubPointerUp(day: string, e: PointerEvent) {
+  if (activeScrubDay !== day || e.pointerId !== activeScrubPointerId) return
+  activeScrubDay = null
+  activeScrubPointerId = -1
+  try {
+    ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+  } catch {
+    // 忽略
+  }
+}
+
+function getScrubThumbTop(day: string, total: number): string {
+  if (total <= 1) return '0%'
+  const idx = Math.max(0, getSelectedIndex(day))
+  return `${(idx / (total - 1)) * 100}%`
+}
 
 const dayGroups = computed<DayGroup[]>(() => {
   const map = new Map<string, Omit<GalleryPhoto, 'globalIndex'>[]>()
@@ -356,6 +402,36 @@ onBeforeUnmount(() => {
               </div>
             </button>
           </div>
+          <!-- 右侧竖向滑动选图条（卡包展开且多图时浮现，手机端单手上下滑动精准选图） -->
+          <div
+            v-if="openWalletDay === group.day && group.photos.length > 1"
+            class="wallet-scrubber"
+            role="slider"
+            :aria-label="`${group.day} 滑动选图`"
+            :aria-valuemin="1"
+            :aria-valuemax="group.photos.length"
+            :aria-valuenow="Math.max(1, getSelectedIndex(group.day) + 1)"
+            @click.stop
+            @pointerdown="onScrubPointerDown(group.day, group.photos.length, $event)"
+            @pointermove="onScrubPointerMove(group.day, group.photos.length, $event)"
+            @pointerup="onScrubPointerUp(group.day, $event)"
+            @pointercancel="onScrubPointerUp(group.day, $event)"
+          >
+            <div class="scrub-track">
+              <span
+                v-for="(p, i) in group.photos"
+                :key="p.url + i"
+                class="scrub-tick"
+                :class="{ active: getSelectedIndex(group.day) === i }"
+              ></span>
+              <span
+                class="scrub-thumb"
+                :style="{ top: getScrubThumbTop(group.day, group.photos.length) }"
+              >
+                {{ getSelectedIndex(group.day) >= 0 ? getSelectedIndex(group.day) + 1 : '↕' }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <!-- 钱包前袋口玻璃遮檐（内置快捷切卡条与滚轮提示） -->
@@ -655,13 +731,88 @@ onBeforeUnmount(() => {
   transition: padding-top 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.wallet-drawer.is-open .wallet-stack {
+  padding-right: 34px;
+}
+
 .wallet-slot {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 8px;
   height: 205px;
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), right 0.28s ease;
+}
+
+.wallet-drawer.is-open .wallet-slot {
+  right: 34px;
+}
+
+/* 右侧竖向滑动选图条（适配手机端单手上下滑动挑图） */
+.wallet-scrubber {
+  position: absolute;
+  right: -2px;
+  top: 12px;
+  bottom: 18px;
+  width: 28px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: ns-resize;
+}
+
+.scrub-track {
+  position: relative;
+  width: 6px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--popup-bg);
+  border: 1px solid var(--journal-paper-border);
+  backdrop-filter: var(--popup-blur);
+  -webkit-backdrop-filter: var(--popup-blur);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.scrub-tick {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--vp-c-text-3);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.scrub-tick.active {
+  background: var(--vp-c-brand-1);
+  opacity: 1;
+}
+
+.scrub-thumb {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--vp-c-brand-1);
+  color: #fff;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  transition: top 0.12s ease-out;
 }
 
 .wallet-card {
