@@ -84,6 +84,18 @@ body,
   background: transparent !important;
 }
 
+/* 全屏壁纸遮罩（全局样式绑定 html.dark，避免刷新水合丢失） */
+.wallpaper-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background-color 0.35s ease;
+}
+
+html.dark .wallpaper-veil {
+  background: rgba(8, 12, 24, 0.58) !important;
+}
+
 /* 纯毛玻璃风下隐藏手账胶带，保持极致通透纯净 */
 .washi-tape {
   display: none !important;

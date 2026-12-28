@@ -10,6 +10,7 @@ interface Bullet {
   vx: number
   vy: number
   life: number
+  violent: boolean
 }
 
 interface Particle {
@@ -35,7 +36,7 @@ interface FloatingText {
 interface DestroyedRecord {
   el: HTMLElement
   prevVisibility: string
-  prevTransition: string
+  prevPointerEvents: string
 }
 
 export interface PaperPlaneGameOptions {
@@ -49,6 +50,30 @@ const TARGET_TAGS = new Set([
   'IMG', 'BUTTON', 'BLOCKQUOTE', 'PRE', 'TIME', 'STRONG', 'EM'
 ])
 
+// 暴力模式下可一发整块轰碎的卡片/导航/浮窗容器
+const VIOLENT_BLOCK_SELECTOR = [
+  '.VPNavBar',
+  '.VPFooter',
+  '.VPDocAsideOutline',
+  '.VPDoc.has-aside .content-container',
+  '.journal-cover',
+  '.journal-card',
+  '.heatmap-card',
+  '.article-note-header',
+  '.moments-banner',
+  '.composer-card',
+  '.moment-card',
+  '.friends-banner',
+  '.friend-card',
+  '.exchange-card',
+  '.comments-wrap',
+  '.wallpaper-ctrl',
+  '.music-dock',
+  '.corner-status',
+  '.timeline-rail',
+  '.section-heading'
+].join(',')
+
 const PARTICLE_COLORS = ['#d98245', '#e8b47c', '#88b38d', '#e09a92', '#fffdf8', '#b86832']
 
 export class PaperPlaneGame {
@@ -57,6 +82,8 @@ export class PaperPlaneGame {
   private hud: HTMLDivElement
   private scoreEl: HTMLSpanElement
   private countEl: HTMLSpanElement
+  private violentBtn: HTMLButtonElement
+  private violentMode = false
 
   private rafId = 0
   private running = false
@@ -131,6 +158,17 @@ export class PaperPlaneGame {
       <span>得分 <strong data-score>0</strong></span>
       <span>击碎 <strong data-count>0</strong></span>
       <span style="opacity:0.7;font-size:12px;">WASD/方向键飞行 · 空格/左键开火 · ESC 复原</span>
+      <button type="button" data-violent style="
+        border:1px solid #d97706;
+        background:transparent;
+        color:#b45309;
+        padding:4px 10px;
+        border-radius:999px;
+        font-size:12px;
+        font-weight:600;
+        cursor:pointer;
+        transition:all 0.15s ease;
+      ">💥 暴力模式：关</button>
       <button type="button" data-exit style="
         border:none;
         background:#b86832;
@@ -145,7 +183,26 @@ export class PaperPlaneGame {
 
     this.scoreEl = this.hud.querySelector('[data-score]')!
     this.countEl = this.hud.querySelector('[data-count]')!
+    this.violentBtn = this.hud.querySelector('[data-violent]')!
+    this.violentBtn.addEventListener('click', () => this.toggleViolentMode())
     this.hud.querySelector('[data-exit]')!.addEventListener('click', () => this.stop())
+  }
+
+  private toggleViolentMode(): void {
+    this.violentMode = !this.violentMode
+    if (this.violentMode) {
+      this.violentBtn.textContent = '🔥 暴力模式：开'
+      this.violentBtn.style.background = '#dc2626'
+      this.violentBtn.style.borderColor = '#dc2626'
+      this.violentBtn.style.color = '#fff'
+      this.floats.push({ x: this.plane.x, y: this.plane.y - 24, text: '🔥 暴力导弹已装填!', alpha: 1, vy: -1 })
+      this.playTone(440, 0.14, 'sawtooth', 0.05)
+    } else {
+      this.violentBtn.textContent = '💥 暴力模式：关'
+      this.violentBtn.style.background = 'transparent'
+      this.violentBtn.style.borderColor = '#d97706'
+      this.violentBtn.style.color = '#b45309'
+    }
   }
 
   public start(): void {
@@ -184,7 +241,7 @@ export class PaperPlaneGame {
     // 100% 恢复所有被击碎的页面元素
     for (const rec of this.destroyedList) {
       rec.el.style.visibility = rec.prevVisibility
-      rec.el.style.transition = rec.prevTransition
+      rec.el.style.pointerEvents = rec.prevPointerEvents
     }
     this.destroyedList = []
 
@@ -268,10 +325,11 @@ export class PaperPlaneGame {
 
   private fireBullet(): void {
     const now = performance.now()
-    if (now - this.lastShotTime < 130) return
+    const cooldown = this.violentMode ? 170 : 130
+    if (now - this.lastShotTime < cooldown) return
     this.lastShotTime = now
 
-    const speed = 12
+    const speed = this.violentMode ? 13.5 : 12
     const noseX = this.plane.x + Math.cos(this.plane.angle) * 20
     const noseY = this.plane.y + Math.sin(this.plane.angle) * 20
     this.bullets.push({
@@ -279,9 +337,10 @@ export class PaperPlaneGame {
       y: noseY,
       vx: Math.cos(this.plane.angle) * speed + this.plane.vx * 0.25,
       vy: Math.sin(this.plane.angle) * speed + this.plane.vy * 0.25,
-      life: 95
+      life: 105,
+      violent: this.violentMode
     })
-    this.playTone(680, 0.08, 'triangle', 0.04)
+    this.playTone(this.violentMode ? 320 : 680, this.violentMode ? 0.13 : 0.08, this.violentMode ? 'sawtooth' : 'triangle', 0.045)
   }
 
   private spawnBurst(x: number, y: number, count = 14): void {
@@ -302,28 +361,48 @@ export class PaperPlaneGame {
     }
   }
 
-  private tryHitDom(bx: number, by: number): boolean {
+  private tryHitDom(bx: number, by: number, violent: boolean): boolean {
     const el = document.elementFromPoint(bx, by) as HTMLElement | null
     if (!el) return false
     if (
       el === document.body ||
       el === document.documentElement ||
       el.closest('[data-paper-plane-game="true"]') ||
-      el.closest('[data-whale-companion="true"]')
+      el.closest('[data-whale-companion="true"]') ||
+      el.closest('[data-wallpaper-preserve="true"]')
     ) {
       return false
     }
 
-    // 找到合适的叶子/内容元素击碎，避免一下把整个页面容器清空
-    let candidate: HTMLElement | null = el
-    while (candidate && candidate !== document.body) {
-      const rect = candidate.getBoundingClientRect()
-      const area = rect.width * rect.height
-      const isReasonableSize = rect.width > 12 && rect.height > 10 && area < window.innerWidth * window.innerHeight * 0.28
-      if (isReasonableSize && (TARGET_TAGS.has(candidate.tagName) || candidate.children.length === 0)) {
-        break
+    let candidate: HTMLElement | null = null
+
+    if (violent) {
+      // 暴力模式：一发直接锁定整块毛玻璃卡片/导航栏/浮窗/页脚轰碎！
+      candidate = el.closest(VIOLENT_BLOCK_SELECTOR) as HTMLElement | null
+      if (!candidate) {
+        let cur: HTMLElement | null = el
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const r = cur.getBoundingClientRect()
+          if (r.width > 12 && r.height > 10 && r.width * r.height < window.innerWidth * window.innerHeight * 0.5) {
+            candidate = cur
+            break
+          }
+          cur = cur.parentElement
+        }
       }
-      candidate = candidate.parentElement
+    } else {
+      // 普通模式：精准击碎文字、标题、标签、按钮等小元素
+      let cur: HTMLElement | null = el
+      while (cur && cur !== document.body) {
+        const rect = cur.getBoundingClientRect()
+        const area = rect.width * rect.height
+        const isReasonableSize = rect.width > 12 && rect.height > 10 && area < window.innerWidth * window.innerHeight * 0.28
+        if (isReasonableSize && (TARGET_TAGS.has(cur.tagName) || cur.children.length === 0)) {
+          candidate = cur
+          break
+        }
+        cur = cur.parentElement
+      }
     }
 
     if (!candidate || candidate === document.body || candidate.style.visibility === 'hidden') {
@@ -334,19 +413,20 @@ export class PaperPlaneGame {
     this.destroyedList.push({
       el: candidate,
       prevVisibility: candidate.style.visibility,
-      prevTransition: candidate.style.transition
+      prevPointerEvents: candidate.style.pointerEvents
     })
     candidate.style.visibility = 'hidden'
+    candidate.style.pointerEvents = 'none'
 
-    const pts = candidate.tagName.startsWith('H') || candidate.tagName === 'IMG' ? 20 : 10
+    const pts = violent ? 50 : candidate.tagName.startsWith('H') || candidate.tagName === 'IMG' ? 20 : 10
     this.score += pts
     this.destroyedCount += 1
     this.scoreEl.textContent = String(this.score)
     this.countEl.textContent = String(this.destroyedCount)
 
-    this.spawnBurst(bx, by, 16)
-    this.floats.push({ x: bx, y: by - 8, text: `+${pts}`, alpha: 1, vy: -1.1 })
-    this.playTone(260 + Math.random() * 120, 0.12, 'sawtooth', 0.035)
+    this.spawnBurst(bx, by, violent ? 32 : 16)
+    this.floats.push({ x: bx, y: by - 8, text: violent ? `💥 +${pts}` : `+${pts}`, alpha: 1, vy: -1.1 })
+    this.playTone(violent ? 150 : 260 + Math.random() * 120, violent ? 0.22 : 0.12, 'sawtooth', violent ? 0.055 : 0.035)
     return true
   }
 
@@ -431,7 +511,7 @@ export class PaperPlaneGame {
       if (
         b.life <= 0 ||
         b.x < 0 || b.x > w || b.y < 0 || b.y > h ||
-        this.tryHitDom(b.x, b.y)
+        this.tryHitDom(b.x, b.y, b.violent)
       ) {
         this.bullets.splice(i, 1)
       }
@@ -477,19 +557,46 @@ export class PaperPlaneGame {
       ctx.restore()
     }
 
-    // 绘制星光炮弹
+    // 绘制星光炮弹 / 暴力模式加大号导弹
     for (const b of this.bullets) {
       ctx.save()
-      ctx.fillStyle = '#b86832'
-      ctx.shadowColor = '#e8a86b'
-      ctx.shadowBlur = 8
-      ctx.beginPath()
-      ctx.arc(b.x, b.y, 4, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fffdf8'
-      ctx.beginPath()
-      ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2)
-      ctx.fill()
+      if (b.violent) {
+        const angle = Math.atan2(b.vy, b.vx)
+        ctx.translate(b.x, b.y)
+        ctx.rotate(angle)
+        ctx.shadowColor = '#ef4444'
+        ctx.shadowBlur = 16
+        // 炽热尾焰
+        ctx.fillStyle = '#f97316'
+        ctx.beginPath()
+        ctx.ellipse(-10, 0, 10, 4.5, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // 加大号导弹弹体
+        ctx.fillStyle = '#dc2626'
+        ctx.beginPath()
+        ctx.moveTo(14, 0)
+        ctx.lineTo(-6, -6)
+        ctx.lineTo(-3, 0)
+        ctx.lineTo(-6, 6)
+        ctx.closePath()
+        ctx.fill()
+        // 高亮弹芯
+        ctx.fillStyle = '#fef08a'
+        ctx.beginPath()
+        ctx.arc(3, 0, 2.8, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        ctx.fillStyle = '#b86832'
+        ctx.shadowColor = '#e8a86b'
+        ctx.shadowBlur = 8
+        ctx.beginPath()
+        ctx.arc(b.x, b.y, 4, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#fffdf8'
+        ctx.beginPath()
+        ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2)
+        ctx.fill()
+      }
       ctx.restore()
     }
 

@@ -60,9 +60,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- 全屏高清壁纸底层 -->
-  <div class="wallpaper-layer" :style="backdropStyle" aria-hidden="true">
-    <div class="wallpaper-veil" :class="{ dark: isDark }"></div>
+  <!-- 全屏高清壁纸底层（带 data-wallpaper-preserve 标记，纸飞机绝不会误伤壁纸） -->
+  <div class="wallpaper-layer" data-wallpaper-preserve="true" :style="backdropStyle" aria-hidden="true">
+    <div class="wallpaper-veil"></div>
   </div>
 
   <!-- 右下角上方小巧的预设壁纸切换浮窗（仅允许切换预设壁纸，不暴露任何上传/自定义输入接口） -->
@@ -107,17 +107,6 @@ onBeforeUnmount(() => {
   z-index: -1;
   transition: background-image 0.5s ease;
   pointer-events: none;
-}
-
-.wallpaper-veil {
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.12);
-  transition: background-color 0.35s ease;
-}
-
-.wallpaper-veil.dark {
-  background: rgba(8, 12, 24, 0.52);
 }
 
 .wallpaper-ctrl {
