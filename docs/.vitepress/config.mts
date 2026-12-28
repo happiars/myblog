@@ -1,0 +1,68 @@
+import { defineConfig } from 'vitepress'
+
+export default defineConfig({
+  lang: 'zh-CN',
+  title: '我的博客',
+  description: '记录思考、技术与生活的极简个人空间',
+
+  // 如果部署到 https://<用户名>.github.io/，保持 '/' 即可；
+  // 如果部署到项目子路径 https://<用户名>.github.io/<仓库名>/，
+  // 请把下面改为 '/<仓库名>/'，或在 GitHub Actions 中设置 BASE_PATH 环境变量。
+  base: process.env.BASE_PATH || '/',
+
+  // 启用浅色 / 暗黑模式切换（默认跟随系统，也可手动切换）
+  appearance: true,
+
+  // 去掉 URL 中的 .html 后缀，链接更干净
+  cleanUrls: true,
+
+  // 显示文章最后更新时间（依赖 Git 提交记录）
+  lastUpdated: true,
+
+  head: [
+    ['meta', { name: 'theme-color', content: '#ffffff' }]
+  ],
+
+  themeConfig: {
+    siteTitle: '我的博客',
+
+    nav: [
+      { text: '首页', link: '/' },
+      { text: '文章', link: '/posts/' },
+      { text: '关于', link: '/about' }
+    ],
+
+    // 文章右侧目录大纲
+    outline: {
+      level: [2, 3],
+      label: '目录'
+    },
+
+    docFooter: {
+      prev: '上一篇',
+      next: '下一篇'
+    },
+
+    lastUpdated: {
+      text: '最后更新于',
+      formatOptions: {
+        dateStyle: 'medium'
+      }
+    },
+
+    darkModeSwitchLabel: '外观',
+    lightModeSwitchTitle: '切换到浅色模式',
+    darkModeSwitchTitle: '切换到暗黑模式',
+    sidebarMenuLabel: '菜单',
+    returnToTopLabel: '回到顶部',
+
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/happiars' }
+    ],
+
+    footer: {
+      message: '基于 VitePress 构建 · 托管于 GitHub Pages',
+      copyright: 'Copyright © 2026-present'
+    }
+  }
+})
