@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { momentsData } from '../../../data/moments'
+import { galleryCovers } from '../../../data/galleryCovers'
 
 interface GalleryPhoto {
   url: string
@@ -17,44 +18,212 @@ interface DayGroup {
   photos: GalleryPhoto[]
 }
 
-const allPhotos = computed<GalleryPhoto[]>(() => {
-  const list: GalleryPhoto[] = []
-  let idx = 0
-  // momentsData 本身按时间倒序，兜底再按 date 倒序确保顺序准确
+const MODE_STORAGE_KEY = 'happiars-gallery-view-mode'
+
+// 视图模式：'grid' 普通网格 | 'wallet' 翻钱包卡包抽屉模式
+const viewMode = ref<'grid' | 'wallet'>('grid')
+const openWalletDay = ref<string | null>(null)
+// 记录每个日期卡包当前选中的照片索引（-1 表示已展开处于“选图待选态”，不默认放大第 1 张）
+const activeCardByDay = ref<Record<string, number>>({})
+let lastWheelTime = 0
+let wheelLockUntil = 0
+
+const dayGroups = computed<DayGroup[]>(() => {
+  const map = new Map<string, Omit<GalleryPhoto, 'globalIndex'>[]>()
   const sorted = [...momentsData].sort((a, b) => b.date.localeCompare(a.date))
+
   for (const m of sorted) {
     if (!m.images || m.images.length === 0) continue
     const day = m.date.slice(0, 10) || '未知日期'
+    if (!map.has(day)) map.set(day, [])
     for (const url of m.images) {
       if (!url) continue
-      list.push({
+      map.get(day)!.push({
         url,
         date: m.date,
         day,
         caption: m.content || '',
         mood: m.mood,
-        location: m.location,
-        globalIndex: idx++
+        location: m.location
       })
     }
   }
-  return list
+
+  let idx = 0
+  return [...map.entries()].map(([day, list]) => {
+    // 若控制台指定了当日封面，将其排到当日第 1 位作为卡包封面
+    const coverUrl = galleryCovers[day]
+    const ordered = [...list]
+    if (coverUrl) {
+      const foundIdx = ordered.findIndex((p) => p.url === coverUrl)
+      if (foundIdx > 0) {
+        const [coverItem] = ordered.splice(foundIdx, 1)
+        ordered.unshift(coverItem)
+      }
+    }
+    return {
+      day,
+      photos: ordered.map((p) => ({ ...p, globalIndex: idx++ }))
+    }
+  })
 })
 
-const dayGroups = computed<DayGroup[]>(() => {
-  const map = new Map<string, GalleryPhoto[]>()
-  for (const p of allPhotos.value) {
-    if (!map.has(p.day)) map.set(p.day, [])
-    map.get(p.day)!.push(p)
-  }
-  return [...map.entries()].map(([day, photos]) => ({ day, photos }))
-})
+const allPhotos = computed<GalleryPhoto[]>(() =>
+  dayGroups.value.flatMap((g) => g.photos)
+)
 
 // 全屏灯箱状态
 const activeIndex = ref<number | null>(null)
 const activePhoto = computed(() =>
   activeIndex.value !== null ? allPhotos.value[activeIndex.value] || null : null
 )
+
+function toggleViewMode() {
+  viewMode.value = viewMode.value === 'grid' ? 'wallet' : 'grid'
+  openWalletDay.value = null
+  try {
+    localStorage.setItem(MODE_STORAGE_KEY, viewMode.value)
+  } catch {
+    // 忽略
+  }
+}
+
+function getSelectedIndex(day: string): number {
+  return activeCardByDay.value[day] ?? -1
+}
+
+function setSelectedIndex(day: string, idx: number, total: number) {
+  if (total <= 0) return
+  if (idx < 0) {
+    activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
+    return
+  }
+  const normalized = ((idx % total) + total) % total
+  activeCardByDay.value = { ...activeCardByDay.value, [day]: normalized }
+}
+
+function onWalletEnter(day: string) {
+  openWalletDay.value = day
+  // 鼠标刚靠近卡包时进入展开选图态，不默认放大第 1 张
+  activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
+}
+
+function onWalletLeave(day: string) {
+  if (openWalletDay.value === day) {
+    openWalletDay.value = null
+    activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
+  }
+}
+
+function onSlotMouseEnter(day: string, idx: number, total: number) {
+  if (openWalletDay.value !== day) return
+  // 滚轮选图期间短暂锁住鼠标悬停抢焦，保证滚轮可以一直顺畅选图
+  if (Date.now() < wheelLockUntil) return
+  setSelectedIndex(day, idx, total)
+}
+
+function onWalletWheel(day: string, total: number, e: WheelEvent) {
+  if (total <= 1) return
+  e.preventDefault()
+  e.stopPropagation()
+
+  if (openWalletDay.value !== day) {
+    openWalletDay.value = day
+  }
+
+  const now = Date.now()
+  if (now - lastWheelTime < 80) return
+  lastWheelTime = now
+  wheelLockUntil = now + 380
+
+  const cur = getSelectedIndex(day)
+  const step = e.deltaY > 0 ? 1 : -1
+  if (cur < 0) {
+    setSelectedIndex(day, step > 0 ? 0 : total - 1, total)
+  } else {
+    setSelectedIndex(day, cur + step, total)
+  }
+}
+
+function onWalletCardClick(day: string, idx: number, photo: GalleryPhoto) {
+  if (openWalletDay.value !== day) {
+    openWalletDay.value = day
+    setSelectedIndex(day, idx, 999)
+    return
+  }
+  openLightbox(photo.globalIndex)
+}
+
+/**
+ * 外层固定触发槽位（hover 热区稳定不抖动）
+ */
+function getSlotStyle(day: string, index: number, total: number) {
+  const isOpen = openWalletDay.value === day
+  const selectedIdx = isOpen ? getSelectedIndex(day) : -1
+  const stepY = total <= 4 ? 44 : total <= 6 ? 34 : 26
+  const baseZ = total - index
+
+  if (!isOpen) {
+    return {
+      zIndex: baseZ,
+      transform: 'translate3d(0, 0, 0)',
+      pointerEvents: index === 0 ? 'auto' : 'none'
+    } as Record<string, string | number>
+  }
+
+  // 展开后每张槽位稳稳停在自己的阶梯位置，不再乱蹿导致抖动
+  return {
+    zIndex: index === selectedIdx ? total + 10 : baseZ,
+    transform: `translate3d(0, ${-index * stepY}px, 0)`,
+    pointerEvents: 'auto',
+    transitionDelay: `${Math.min(index * 20, 120)}ms`
+  }
+}
+
+/**
+ * 内层视觉照片卡片：承担冒头抬升、前卡避让与静置斜角叠放动画
+ */
+function getFaceStyle(day: string, index: number, total: number) {
+  const isOpen = openWalletDay.value === day
+  const selectedIdx = isOpen ? getSelectedIndex(day) : -1
+
+  if (!isOpen) {
+    if (index === 0) {
+      return { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 }
+    }
+    if (index === 1) {
+      return { transform: 'translate3d(-6px, -10px, 0) scale(0.95) rotate(-3deg)', opacity: 0.92 }
+    }
+    if (index === 2) {
+      return { transform: 'translate3d(7px, -18px, 0) scale(0.9) rotate(2.8deg)', opacity: 0.82 }
+    }
+    return { transform: 'translate3d(0, -22px, 0) scale(0.86) rotate(0deg)', opacity: 0 }
+  }
+
+  let ty = 0
+  let scale = 1 - index * 0.015
+  let rot = (index % 2 === 0 ? -1 : 1) * Math.min(index * 0.6, 2)
+
+  if (selectedIdx >= 0) {
+    if (index === selectedIdx) {
+      // 选中的照片丝滑冒头悬浮出来！
+      ty = -44
+      scale = 1.04
+      rot = 0
+    } else if (index < selectedIdx) {
+      // 排在被选照片前面的卡片轻柔下移避让
+      ty = 26
+      scale = Math.max(0.92, scale - 0.015)
+    } else {
+      ty = -4
+    }
+  }
+
+  return {
+    transform: `translate3d(0, ${ty}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`,
+    opacity: 1
+  }
+}
 
 function openLightbox(globalIdx: number) {
   activeIndex.value = globalIdx
@@ -82,6 +251,14 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  try {
+    const saved = localStorage.getItem(MODE_STORAGE_KEY)
+    if (saved === 'wallet' || saved === 'grid') {
+      viewMode.value = saved
+    }
+  } catch {
+    // 忽略
+  }
   window.addEventListener('keydown', onKeyDown)
 })
 
@@ -106,7 +283,8 @@ onBeforeUnmount(() => {
       <p class="empty-sub">在「说说」里发布带图动态后，所有照片会自动按日期整理到这里展示。</p>
     </div>
 
-    <div v-else class="gallery-timeline">
+    <!-- 模式 A：经典网格时间线 -->
+    <div v-else-if="viewMode === 'grid'" class="gallery-timeline">
       <section v-for="group in dayGroups" :key="group.day" class="gallery-day-card glass-panel">
         <header class="day-head">
           <div class="day-title">
@@ -134,9 +312,117 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
-    <!-- 全屏灯箱预览（支持浏览整本相册 + 查看原说说配文） -->
+    <!-- 模式 B：翻钱包 / 卡包抽屉炫技模式（外层稳槽防抖 + 滚轮翻牌 + 袋口快捷切卡） -->
+    <div v-else class="wallet-grid">
+      <section
+        v-for="group in dayGroups"
+        :key="group.day"
+        class="wallet-drawer glass-panel"
+        :class="{ 'is-open': openWalletDay === group.day }"
+        @mouseenter="onWalletEnter(group.day)"
+        @mouseleave="onWalletLeave(group.day)"
+        @wheel="onWalletWheel(group.day, group.photos.length, $event)"
+      >
+        <div
+          class="wallet-stack"
+          :style="{
+            paddingTop:
+              openWalletDay === group.day
+                ? `${Math.min(group.photos.length * 36 + 52, 240)}px`
+                : '26px'
+          }"
+        >
+          <div
+            v-for="(photo, idx) in group.photos"
+            :key="photo.url + photo.globalIndex"
+            class="wallet-slot"
+            :style="getSlotStyle(group.day, idx, group.photos.length)"
+            @mouseenter="onSlotMouseEnter(group.day, idx, group.photos.length)"
+          >
+            <button
+              type="button"
+              class="wallet-card"
+              :class="{ 'is-peeking': openWalletDay === group.day && getSelectedIndex(group.day) === idx }"
+              :style="getFaceStyle(group.day, idx, group.photos.length)"
+              @focus="openWalletDay = group.day; setSelectedIndex(group.day, idx, group.photos.length)"
+              @click="onWalletCardClick(group.day, idx, photo)"
+            >
+              <img :src="photo.url" :alt="photo.caption || group.day" loading="lazy" />
+              <span class="card-index-badge">
+                {{ idx === 0 ? 'COVER' : `#${idx + 1}` }}
+              </span>
+              <div v-if="photo.caption" class="card-peek-bar">
+                <span>{{ photo.caption }}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 钱包前袋口玻璃遮檐（内置快捷切卡条与滚轮提示） -->
+        <div class="wallet-pocket" @click="openWalletDay = openWalletDay === group.day ? null : group.day">
+          <div class="pocket-notch" aria-hidden="true"></div>
+          <div class="pocket-info">
+            <div class="day-title">
+              <span class="day-dot"></span>
+              <time>{{ group.day }}</time>
+            </div>
+            <span class="day-count">
+              {{
+                openWalletDay === group.day
+                  ? getSelectedIndex(group.day) >= 0
+                    ? `${getSelectedIndex(group.day) + 1} / ${group.photos.length} · 滚轮翻阅`
+                    : `${group.photos.length} 张 · 滚轮/移动选图`
+                  : `${group.photos.length} 张`
+              }}
+            </span>
+          </div>
+
+          <div v-if="group.photos.length > 1" class="pocket-switcher" @click.stop>
+            <button
+              type="button"
+              class="pk-nav"
+              aria-label="上一张"
+              @click="openWalletDay = group.day; setSelectedIndex(group.day, getSelectedIndex(group.day) < 0 ? group.photos.length - 1 : getSelectedIndex(group.day) - 1, group.photos.length)"
+            >‹</button>
+            <div class="pk-dots">
+              <button
+                v-for="(p, i) in group.photos"
+                :key="p.url + i"
+                type="button"
+                class="pk-dot"
+                :class="{ active: getSelectedIndex(group.day) === i }"
+                :aria-label="`挑选第 ${i + 1} 张`"
+                @mouseenter="openWalletDay = group.day; setSelectedIndex(group.day, i, group.photos.length)"
+                @click="openWalletDay = group.day; setSelectedIndex(group.day, i, group.photos.length)"
+              ></button>
+            </div>
+            <button
+              type="button"
+              class="pk-nav"
+              aria-label="下一张"
+              @click="openWalletDay = group.day; setSelectedIndex(group.day, getSelectedIndex(group.day) < 0 ? 0 : getSelectedIndex(group.day) + 1, group.photos.length)"
+            >›</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 相册页专属右下角模式切换按钮（不与右下角悬浮坞重叠） -->
+    <button
+      v-if="dayGroups.length > 0"
+      type="button"
+      class="gallery-mode-btn glass-panel"
+      :class="{ active: viewMode === 'wallet' }"
+      :title="viewMode === 'wallet' ? '切换为网格浏览' : '收纳为翻钱包卡包抽屉'"
+      @click="toggleViewMode"
+    >
+      <span>{{ viewMode === 'wallet' ? '⊞' : '🗂' }}</span>
+      <span>{{ viewMode === 'wallet' ? '网格视图' : '卡包收纳' }}</span>
+    </button>
+
+    <!-- 全屏灯箱预览（点击卡包中冒头的照片即发放至此查看） -->
     <Teleport to="body">
-      <Transition name="fade">
+      <Transition name="lb-zoom">
         <div
           v-if="activePhoto"
           class="lb-mask"
@@ -222,6 +508,7 @@ onBeforeUnmount(() => {
   margin-top: 0.4rem !important;
 }
 
+/* 经典网格模式 */
 .gallery-timeline {
   margin-top: 1.4rem;
   display: flex;
@@ -251,7 +538,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.55rem;
   font-family: var(--vp-font-family-mono);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--vp-c-text-1);
 }
@@ -265,7 +552,7 @@ onBeforeUnmount(() => {
 }
 
 .day-count {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   padding: 0.14rem 0.6rem;
   border-radius: 999px;
   background: var(--badge-bg);
@@ -336,7 +623,241 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* 灯箱 */
+/* ====== 翻钱包 / 卡包抽屉模式 ====== */
+.wallet-grid {
+  margin-top: 1.65rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.65rem;
+  align-items: end;
+}
+
+.wallet-drawer {
+  position: relative;
+  padding: 1.25rem 1.25rem 0;
+  border-radius: 24px;
+  background: var(--journal-paper-bg);
+  border: 1px solid var(--journal-paper-border);
+  box-shadow: var(--journal-shadow);
+  overflow: visible !important;
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.wallet-drawer.is-open {
+  border-color: var(--journal-paper-hover-border);
+  box-shadow: var(--journal-hover-shadow);
+}
+
+.wallet-stack {
+  position: relative;
+  height: 215px;
+  box-sizing: content-box;
+  transition: padding-top 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wallet-slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  height: 205px;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wallet-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: var(--vp-c-bg-soft);
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+  transform-origin: center bottom;
+  will-change: transform;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    box-shadow 0.28s ease,
+    border-color 0.22s ease;
+}
+
+.wallet-card.is-peeking {
+  border-color: #ffffff;
+  box-shadow: 0 22px 44px rgba(15, 23, 42, 0.36), 0 0 0 2px var(--vp-c-brand-1);
+}
+
+.wallet-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-index-badge {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.card-peek-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 1.35rem 0.85rem 0.65rem;
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.84), transparent);
+  color: #fff;
+  font-size: 0.8rem;
+  text-align: left;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.wallet-card.is-peeking .card-peek-bar {
+  opacity: 1;
+}
+
+.card-peek-bar span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 钱包前袋口 */
+.wallet-pocket {
+  position: relative;
+  z-index: 60;
+  margin: -22px -1.25rem 0;
+  padding: 0.95rem 1.25rem 1.1rem;
+  border-radius: 20px 20px 24px 24px;
+  background: var(--popup-bg);
+  backdrop-filter: var(--popup-blur);
+  -webkit-backdrop-filter: var(--popup-blur);
+  border-top: 1px solid var(--journal-paper-border);
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.1);
+  cursor: pointer;
+}
+
+.pocket-notch {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--vp-c-divider);
+  margin: 0 auto 0.65rem;
+}
+
+.pocket-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.pocket-switcher {
+  margin-top: 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pk-nav {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--journal-paper-border);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.pk-nav:hover {
+  border-color: var(--vp-c-brand-1);
+  transform: scale(1.08);
+}
+
+.pk-dots {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pk-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--vp-c-divider);
+  cursor: pointer;
+  transition: width 0.22s ease, background-color 0.2s ease;
+}
+
+.pk-dot.active {
+  width: 22px;
+  background: var(--vp-c-brand-1);
+}
+
+/* 相册页专属右下角模式切换胶囊 */
+.gallery-mode-btn {
+  position: fixed;
+  right: 176px;
+  bottom: 18px;
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--journal-paper-border);
+  background: var(--popup-bg);
+  backdrop-filter: var(--popup-blur);
+  -webkit-backdrop-filter: var(--popup-blur);
+  box-shadow: var(--journal-shadow);
+  color: var(--vp-c-text-1);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gallery-mode-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--journal-paper-hover-border);
+}
+
+.gallery-mode-btn.active {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: 0 0 0 3px var(--vp-c-brand-soft), var(--journal-hover-shadow);
+}
+
+@media (max-width: 959px) {
+  .gallery-mode-btn {
+    right: 68px;
+    bottom: 14px;
+  }
+}
+
+/* 全屏灯箱（卡片发放放大动效） */
 .lb-mask {
   position: fixed;
   inset: 0;
@@ -360,8 +881,8 @@ onBeforeUnmount(() => {
 .lb-img {
   max-width: 88vw;
   max-height: 74vh;
-  border-radius: 14px;
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   object-fit: contain;
 }
 
@@ -434,14 +955,32 @@ onBeforeUnmount(() => {
 .lb-prev { left: 18px; }
 .lb-next { right: 18px; }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+.lb-zoom-enter-active {
+  transition: opacity 0.24s ease;
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.lb-zoom-enter-active .lb-img {
+  animation: cardDealIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lb-zoom-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.lb-zoom-enter-from,
+.lb-zoom-leave-to {
   opacity: 0;
+}
+
+@keyframes cardDealIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @media (max-width: 640px) {
@@ -452,6 +991,10 @@ onBeforeUnmount(() => {
 
   .gallery-day-card {
     padding: 1.1rem 1.15rem;
+  }
+
+  .wallet-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

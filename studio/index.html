@@ -371,6 +371,7 @@
 
       <button class="nav-btn active" data-tab="posts">📝 文章管理</button>
       <button class="nav-btn" data-tab="moments">💬 说说管理</button>
+      <button class="nav-btn" data-tab="galleryCovers">📷 相册封面</button>
       <button class="nav-btn" data-tab="wallpapers">🖼 壁纸管理</button>
       <button class="nav-btn" data-tab="friends">🤝 友链管理</button>
       <button class="nav-btn" data-tab="settings">⚙ 图床与同步设置</button>
@@ -429,6 +430,7 @@
       activeSlug: null,
       draftPost: null,
       moments: [],
+      galleryCovers: {},
       wallpapers: [],
       friends: [],
       settings: { imageBedEndpoint: 'https://7bu.top/api/v1/upload', imageBedToken: '', gitProxy: '' },
@@ -439,6 +441,7 @@
     const TITLES = {
       posts: '📝 文章管理',
       moments: '💬 说说管理',
+      galleryCovers: '📷 相册封面管理',
       wallpapers: '🖼 壁纸管理',
       friends: '🤝 友链管理',
       settings: '⚙ 图床与同步设置'
@@ -552,15 +555,17 @@
     }
 
     async function loadAll() {
-      const [p, m, w, f, s] = await Promise.all([
+      const [p, m, gc, w, f, s] = await Promise.all([
         api('/api/posts'),
         api('/api/moments'),
+        api('/api/gallery-covers'),
         api('/api/wallpapers'),
         api('/api/friends'),
         api('/api/settings')
       ])
       state.posts = p.posts
       state.moments = m.data
+      state.galleryCovers = gc.data || {}
       state.wallpapers = w.data
       state.friends = f.data
       state.settings = s.settings
@@ -1003,6 +1008,70 @@
       })
     }
 
+    function renderGalleryCoversView(root) {
+      const byDay = new Map()
+      const sorted = [...state.moments].sort((a, b) => b.date.localeCompare(a.date))
+      for (const m of sorted) {
+        if (!m.images || m.images.length === 0) continue
+        const day = (m.date || '').slice(0, 10) || '未知日期'
+        if (!byDay.has(day)) byDay.set(day, [])
+        for (const u of m.images) {
+          if (u && !byDay.get(day).includes(u)) byDay.get(day).push(u)
+        }
+      }
+      const entries = [...byDay.entries()]
+      if (entries.length === 0) {
+        root.innerHTML = `<div class="card" style="text-align:center;padding:36px;color:var(--text-2);">目前还没有带图片的说说～去「💬 说说管理」发带图动态后，这里就会按日期列出照片供你挑选当日卡包封面。</div>`
+        return
+      }
+
+      root.innerHTML = `
+        <div class="stack">
+          ${entries
+            .map(([day, urls]) => {
+              const chosen = state.galleryCovers[day] || urls[0]
+              return `
+                <div class="card">
+                  <div class="row-between" style="margin-bottom:12px;">
+                    <strong>📅 ${escapeHtml(day)}（共 ${urls.length} 张）</strong>
+                    <span class="tag-chip">点击任意照片设为当日卡包封面</span>
+                  </div>
+                  <div class="wp-grid" style="margin-top:0;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));">
+                    ${urls
+                      .map((u) => {
+                        const isCover = u === chosen
+                        return `
+                          <div style="border:2px solid ${isCover ? 'var(--brand)' : 'var(--border)'};border-radius:12px;padding:6px;background:rgba(255,255,255,0.65);">
+                            <div class="wp-thumb" style="height:108px;margin-bottom:8px;background-image:url('${escapeHtml(u)}')"></div>
+                            <button class="btn ${isCover ? 'btn-primary' : ''}" style="width:100%;justify-content:center;" data-set-cover-day="${escapeHtml(day)}" data-set-cover-url="${escapeHtml(u)}">
+                              ${isCover ? '★ 当前封面' : '设为当日封面'}
+                            </button>
+                          </div>
+                        `
+                      })
+                      .join('')}
+                  </div>
+                </div>
+              `
+            })
+            .join('')}
+        </div>
+      `
+
+      root.querySelectorAll('[data-set-cover-day]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const day = btn.dataset.setCoverDay
+          const url = btn.dataset.setCoverUrl
+          const next = { ...state.galleryCovers, [day]: url }
+          const res = await api('/api/gallery-covers', { method: 'PUT', body: JSON.stringify({ data: next }) })
+          state.galleryCovers = res.data
+          await refreshGitStatus()
+          render()
+          toast(`已将 ${day} 的卡包封面更新！`)
+        })
+      })
+    }
+
     function render() {
       document.getElementById('pageTitle').textContent = TITLES[state.tab]
       document.querySelectorAll('.nav-btn').forEach((b) => {
@@ -1011,6 +1080,7 @@
       const root = document.getElementById('viewRoot')
       if (state.tab === 'posts') renderPostsView(root)
       else if (state.tab === 'moments') renderMomentsView(root)
+      else if (state.tab === 'galleryCovers') renderGalleryCoversView(root)
       else if (state.tab === 'wallpapers') renderWallpapersView(root)
       else if (state.tab === 'friends') renderFriendsView(root)
       else renderSettingsView(root)

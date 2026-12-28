@@ -286,6 +286,25 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // 相册每日封面映射管理（Object 格式：{ "YYYY-MM-DD": "url" }）
+    if (pathname === '/api/gallery-covers') {
+      const coverPath = path.join(DATA_DIR, 'galleryCovers.json')
+      if (req.method === 'GET') {
+        try {
+          const raw = await fs.readFile(coverPath, 'utf8')
+          return sendJson(res, 200, { ok: true, data: JSON.parse(raw) })
+        } catch {
+          return sendJson(res, 200, { ok: true, data: {} })
+        }
+      }
+      if (req.method === 'PUT') {
+        const body = await readBody(req)
+        const obj = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : {}
+        await fs.writeFile(coverPath, JSON.stringify(obj, null, 2) + '\n', 'utf8')
+        return sendJson(res, 200, { ok: true, data: obj })
+      }
+    }
+
     // 本地私有设置（图床 Token 与代理）
     if (pathname === '/api/settings') {
       if (req.method === 'GET') {
