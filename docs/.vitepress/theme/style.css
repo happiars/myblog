@@ -29,8 +29,8 @@
   --vp-c-brand-3: #2f46bc;
   --vp-c-brand-soft: rgba(79, 110, 247, 0.14);
 
-  /* 统一毛玻璃卡片变量（支持 --glass-alpha 实时调节透明度） */
-  --glass-alpha: 0.72;
+  /* 统一毛玻璃卡片变量（支持 --glass-alpha 实时调节透明度，默认 15% 超通透） */
+  --glass-alpha: 0.15;
   --glass-blur: blur(20px) saturate(165%);
   --glass-drawer-bg: rgba(255, 255, 255, 0.92);
   --journal-paper-bg: rgba(255, 255, 255, var(--glass-alpha));
@@ -91,7 +91,7 @@ body,
 .wallpaper-veil {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.18);
   transition: background-color 0.35s ease;
 }
 

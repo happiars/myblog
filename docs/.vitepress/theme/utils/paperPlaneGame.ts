@@ -64,6 +64,8 @@ const VIOLENT_BLOCK_SELECTOR = [
   '.moment-card',
   '.friends-banner',
   '.friend-card',
+  '.gallery-banner',
+  '.gallery-day-card',
   '.exchange-card',
   '.comments-wrap',
   '.floating-dock',
@@ -708,15 +710,16 @@ export class PaperPlaneGame {
 
     let thrusting = false
 
-    // 虚拟轮盘 360° 操控
-    if (this.joy.active && this.joy.strength > 0.12) {
+    // 虚拟轮盘 360° 柔和操控（低灵敏度 + 非线性推力，方便手机端精细瞄准）
+    if (this.joy.active && this.joy.strength > 0.18) {
       const targetAngle = Math.atan2(this.joy.dy, this.joy.dx)
       let diff = targetAngle - this.plane.angle
       while (diff > Math.PI) diff -= Math.PI * 2
       while (diff < -Math.PI) diff += Math.PI * 2
-      this.plane.angle += diff * 0.22
+      this.plane.angle += diff * 0.09
 
-      const force = accel * (0.45 + this.joy.strength * 0.75)
+      const smoothStrength = this.joy.strength * this.joy.strength
+      const force = accel * (0.12 + smoothStrength * 0.42)
       this.plane.vx += Math.cos(this.plane.angle) * force
       this.plane.vy += Math.sin(this.plane.angle) * force
       thrusting = true
@@ -758,13 +761,15 @@ export class PaperPlaneGame {
       })
     }
 
-    this.plane.vx *= friction
-    this.plane.vy *= friction
+    const activeFriction = this.mobileControls.style.display === 'block' ? 0.94 : friction
+    const activeMaxSpeed = this.mobileControls.style.display === 'block' ? 4.2 : maxSpeed
+    this.plane.vx *= activeFriction
+    this.plane.vy *= activeFriction
 
     const speed = Math.hypot(this.plane.vx, this.plane.vy)
-    if (speed > maxSpeed) {
-      this.plane.vx = (this.plane.vx / speed) * maxSpeed
-      this.plane.vy = (this.plane.vy / speed) * maxSpeed
+    if (speed > activeMaxSpeed) {
+      this.plane.vx = (this.plane.vx / speed) * activeMaxSpeed
+      this.plane.vy = (this.plane.vy / speed) * activeMaxSpeed
     }
 
     this.plane.x += this.plane.vx

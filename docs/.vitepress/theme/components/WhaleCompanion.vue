@@ -460,6 +460,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- 随身待办弹窗展开时的透明拦截层：点框外只收起，不误触页面链接 -->
+  <div
+    v-if="showTodo"
+    class="todo-click-shield"
+    aria-hidden="true"
+    @pointerdown.stop.prevent="showTodo = false"
+    @click.stop.prevent="showTodo = false"
+  ></div>
+
   <div
     ref="dockRef"
     class="whale-dock"
@@ -582,6 +591,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.todo-click-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: transparent;
+  cursor: default;
+}
+
 .whale-dock {
   position: fixed;
   z-index: 45;

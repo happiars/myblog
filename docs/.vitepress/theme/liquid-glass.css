@@ -5,8 +5,8 @@
  */
 
 html[data-theme-style='liquid'] {
-  --liquid-backdrop: blur(14px) saturate(210%) brightness(1.06);
-  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(12px) saturate(210%) brightness(1.06);
+  --liquid-backdrop: blur(14px) saturate(155%) brightness(0.95);
+  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(12px) saturate(155%) brightness(0.95);
 
   /* 浅色液态玻璃：极度清透水感 + 支持 --glass-alpha 实时调节透明度 */
   --journal-paper-bg: linear-gradient(
@@ -78,6 +78,9 @@ html[data-theme-style='liquid'] .moments-banner,
 html[data-theme-style='liquid'] .moment-card,
 html[data-theme-style='liquid'] .friends-banner,
 html[data-theme-style='liquid'] .friend-card,
+html[data-theme-style='liquid'] .gallery-banner,
+html[data-theme-style='liquid'] .gallery-day-card,
+html[data-theme-style='liquid'] .gallery-empty,
 html[data-theme-style='liquid'] .exchange-card,
 html[data-theme-style='liquid'] .comments-wrap,
 html[data-theme-style='liquid'] .glass-doc-card,

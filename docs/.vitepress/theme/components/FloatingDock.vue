@@ -25,7 +25,7 @@ interface AmbientTrack {
 const STORAGE_STYLE_KEY = 'happiars-blog-theme-style'
 const STORAGE_ALPHA_KEY = 'happiars-blog-glass-alpha'
 const STORAGE_WP_KEY = 'happiars-blog-wallpaper-v2'
-const DEFAULT_GLASS_ALPHA = 0.68
+const DEFAULT_GLASS_ALPHA = 0.15
 
 const TRACKS: AmbientTrack[] = [
   {
@@ -109,7 +109,8 @@ function applyThemeStyle(style: ThemeStyle, persist = true) {
 }
 
 function applyGlassAlpha(val: number, persist = true) {
-  const clamped = Math.min(0.95, Math.max(0.15, Number(val) || DEFAULT_GLASS_ALPHA))
+  const num = Number(val)
+  const clamped = Number.isNaN(num) ? DEFAULT_GLASS_ALPHA : Math.min(0.95, Math.max(0, num))
   glassAlpha.value = clamped
   if (typeof document !== 'undefined') {
     document.documentElement.style.setProperty('--glass-alpha', String(clamped))
@@ -332,8 +333,9 @@ onMounted(() => {
   try {
     const saved = localStorage.getItem(STORAGE_STYLE_KEY)
     if (saved === 'glass' || saved === 'liquid') initialStyle = saved
-    const savedAlpha = Number(localStorage.getItem(STORAGE_ALPHA_KEY))
-    if (!Number.isNaN(savedAlpha) && savedAlpha >= 0.15 && savedAlpha <= 0.95) {
+    const rawAlpha = localStorage.getItem(STORAGE_ALPHA_KEY)
+    const savedAlpha = rawAlpha !== null ? Number(rawAlpha) : NaN
+    if (!Number.isNaN(savedAlpha) && savedAlpha >= 0 && savedAlpha <= 0.95) {
       initialAlpha = savedAlpha
     }
     const savedWp = localStorage.getItem(STORAGE_WP_KEY)
@@ -382,7 +384,16 @@ onBeforeUnmount(() => {
     </defs>
   </svg>
 
-  <!-- 右下角统一悬浮坞（大屏舒展 / 小屏果冻折叠 + 三条杠 Q 弹目录） -->
+  <!-- 二级窗口展开时的全屏透明拦截层：点框外任何地方只收起窗口，彻底阻止误触跳转 -->
+  <div
+    v-if="activePanel !== 'none'"
+    class="dock-click-shield"
+    aria-hidden="true"
+    @pointerdown.stop.prevent="activePanel = 'none'"
+    @click.stop.prevent="activePanel = 'none'"
+  ></div>
+
+  <!-- 右下角统一悬浮坞（大屏舒展 / 小屏果冻折叠 + 三条杠目录） -->
   <div ref="dockRef" class="floating-dock">
     <!-- 1. 三条杠 ≡ 目录 Q 弹筛选面板 -->
     <Transition name="jelly">
@@ -450,7 +461,7 @@ onBeforeUnmount(() => {
           <input
             :value="glassAlpha"
             type="range"
-            min="0.15"
+            min="0"
             max="0.95"
             step="0.02"
             class="vol-slider full-slider"
@@ -547,7 +558,7 @@ onBeforeUnmount(() => {
           <input
             :value="glassAlpha"
             type="range"
-            min="0.15"
+            min="0"
             max="0.95"
             step="0.02"
             class="vol-slider full-slider"
@@ -710,6 +721,14 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+.dock-click-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 43;
+  background: transparent;
+  cursor: default;
+}
+
 .floating-dock {
   position: fixed;
   right: 18px;
@@ -719,6 +738,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.65rem;
+  pointer-events: none;
 }
 
 .dock-triggers {
@@ -726,6 +746,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.55rem;
+  pointer-events: auto;
 }
 
 .dock-ball,
@@ -817,6 +838,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--journal-paper-border);
   box-shadow: var(--journal-hover-shadow);
   transform-origin: bottom right;
+  pointer-events: auto;
 }
 
 .panel-head {
