@@ -14,6 +14,12 @@ interface CharacterSpec {
   motions: string[]
 }
 
+interface TodoItem {
+  id: string
+  text: string
+  done: boolean
+}
+
 const CHARACTERS: CharacterSpec[] = [
   {
     id: 'mao',
@@ -21,12 +27,13 @@ const CHARACTERS: CharacterSpec[] = [
     url: '/live2d/models/Mao/Mao.model3.json',
     scaleFactor: 0.92,
     anchorY: 0.96,
-    greeting: '锵锵！魔法少女 Mao 登场！点 ✈ 试试纸飞机魔法吧～',
+    greeting: '锵锵！魔法少女 Mao 登场！按住我可以自由拖动，点 ✈ 变身纸飞机开火～',
     lines: [
       '让我用魔法帮你把 Bug 全部变没！',
       '点 ✈ 就能把整个网页变成纸飞机靶场哦！',
       '点旁边的 👗 可以召唤大肥鱼鲸鱼娘出来玩～',
-      '这本暖暖的手账本，魔力值很高呢！'
+      '点 ☑ 可以打开你的随身待办小清单哦！',
+      '毛玻璃配壁纸，今天的心情也通透起来啦✨'
     ],
     motions: ['Tap', 'Idle']
   },
@@ -36,19 +43,24 @@ const CHARACTERS: CharacterSpec[] = [
     url: '/live2d/model/c_0120.model3.json',
     scaleFactor: 0.9,
     anchorY: 1,
-    greeting: '咕噜咕噜～DeepSeek 鲸鱼娘报到！点 ✈ 起飞开火！',
+    greeting: '咕噜咕噜～DeepSeek 鲸鱼娘报到！按住我拖去哪都行，点 ✈ 起飞开火！',
     lines: [
-      '欢迎来到 happiars 的手账本呀～',
+      '欢迎来到 happiars 的毛玻璃空间呀～',
       '戳我干嘛呀，再戳我就吹泡泡给你看！',
       '点旁边的 ✈ 按钮，变身纸飞机随时随地开火！',
-      '点 👗 可以换回魔法少女 Mao 哦～'
+      '点 👗 可以换回魔法少女 Mao 哦～',
+      '今天有没有按时喝水？记得勾掉待办事项呀 ☑'
     ],
     motions: ['bubble', 'splash', 'selfie', 'selfieQuick', 'ketchup', 'openLid', 'aidale']
   }
 ]
 
-const STORAGE_KEY = 'happiars-blog-live2d-char'
+const STORAGE_CHAR_KEY = 'happiars-blog-live2d-char'
+const STORAGE_POS_KEY = 'happiars-blog-live2d-pos'
+const STORAGE_TODO_KEY = 'happiars-blog-pet-todos'
+const STORAGE_CHATTER_KEY = 'happiars-blog-pet-chatter'
 
+const dockRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const isHidden = ref(false)
 const isPlayingGame = ref(false)
@@ -57,7 +69,30 @@ const loadError = ref(false)
 const bubbleText = ref('')
 const currentIdx = ref(0)
 
+// 自由拖拽位置状态（x: 距左侧 px, y: 距底部 px）
+const posX = ref(12)
+const posY = ref(0)
+const isDragging = ref(false)
+let dragStartX = 0
+let dragStartY = 0
+let dragOrigX = 12
+let dragOrigY = 0
+let dragMoved = false
+
+// 定时碎碎念
+const chatterEnabled = ref(true)
+let chatterTimer: ReturnType<typeof setInterval> | null = null
+
+// 随身待办清单
+const showTodo = ref(false)
+const todoInput = ref('')
+const todos = ref<TodoItem[]>([
+  { id: 't-1', text: '试试点击 ✈ 玩一局纸飞机开火', done: false },
+  { id: 't-2', text: '在「说说」里发一条 7bu.top 配图动态', done: false }
+])
+
 const currentChar = computed(() => CHARACTERS[currentIdx.value])
+const pendingTodoCount = computed(() => todos.value.filter((t) => !t.done).length)
 
 let bubbleTimer: ReturnType<typeof setTimeout> | null = null
 let pixiApp: any = null
@@ -73,6 +108,112 @@ function say(text: string, duration = 3800) {
   bubbleTimer = setTimeout(() => {
     bubbleText.value = ''
   }, duration)
+}
+
+function saveTodos() {
+  try {
+    localStorage.setItem(STORAGE_TODO_KEY, JSON.stringify(todos.value))
+  } catch {
+    // 忽略
+  }
+}
+
+function addTodo() {
+  const txt = todoInput.value.trim()
+  if (!txt) return
+  todos.value.unshift({
+    id: `t-${Date.now()}`,
+    text: txt,
+    done: false
+  })
+  todoInput.value = ''
+  saveTodos()
+}
+
+function toggleTodo(id: string) {
+  const item = todos.value.find((t) => t.id === id)
+  if (!item) return
+  item.done = !item.done
+  saveTodos()
+  if (item.done) {
+    say('太棒啦！又完成一件小事 ✨', 2400)
+  }
+}
+
+function removeTodo(id: string) {
+  todos.value = todos.value.filter((t) => t.id !== id)
+  saveTodos()
+}
+
+function toggleChatter() {
+  chatterEnabled.value = !chatterEnabled.value
+  try {
+    localStorage.setItem(STORAGE_CHATTER_KEY, chatterEnabled.value ? '1' : '0')
+  } catch {
+    // 忽略
+  }
+  restartChatterTimer()
+  say(chatterEnabled.value ? '定时碎碎念已开启～我会偶尔陪你聊两句' : '已切换为安静陪伴模式 🤫', 2800)
+}
+
+function restartChatterTimer() {
+  if (chatterTimer) {
+    clearInterval(chatterTimer)
+    chatterTimer = null
+  }
+  if (!chatterEnabled.value) return
+  chatterTimer = setInterval(() => {
+    if (!isHidden.value && !isPlayingGame.value && !bubbleText.value) {
+      const lines = currentChar.value.lines
+      say(lines[Math.floor(Math.random() * lines.length)], 3600)
+    }
+  }, 28000)
+}
+
+// 拖拽处理（区分点击与拖动）
+function onPointerDown(e: PointerEvent) {
+  if (e.button !== 0) return
+  isDragging.value = true
+  dragMoved = false
+  dragStartX = e.clientX
+  dragStartY = e.clientY
+  dragOrigX = posX.value
+  dragOrigY = posY.value
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!isDragging.value) return
+  const dx = e.clientX - dragStartX
+  const dy = e.clientY - dragStartY
+  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+    dragMoved = true
+  }
+  if (!dragMoved) return
+
+  const maxX = Math.max(12, window.innerWidth - STAGE_WIDTH - 24)
+  const maxY = Math.max(0, window.innerHeight - STAGE_HEIGHT - 20)
+  posX.value = Math.min(maxX, Math.max(0, dragOrigX + dx))
+  posY.value = Math.min(maxY, Math.max(0, dragOrigY - dy))
+}
+
+function onPointerUp(e: PointerEvent) {
+  if (!isDragging.value) return
+  isDragging.value = false
+  try {
+    ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+  } catch {
+    // 忽略
+  }
+  if (dragMoved) {
+    try {
+      localStorage.setItem(STORAGE_POS_KEY, JSON.stringify({ x: posX.value, y: posY.value }))
+    } catch {
+      // 忽略
+    }
+  } else {
+    playRandomAction()
+  }
 }
 
 function loadScript(src: string): Promise<void> {
@@ -108,7 +249,7 @@ function playRandomAction() {
     try {
       live2dModel.motion(motion)
     } catch {
-      // 忽略部分模型未定义该动作组的情况
+      // 忽略
     }
   }
 }
@@ -138,21 +279,13 @@ async function loadCharacterModel(idx: number, announce = true) {
     model.anchor.set(0.5, char.anchorY)
     model.position.set(STAGE_WIDTH * 0.5, STAGE_HEIGHT)
 
-    model.on('hit', (hitAreas: string[]) => {
-      if (hitAreas.includes('Head')) {
-        say(`摸摸 ${char.name} 的头～`, 2800)
-      } else {
-        playRandomAction()
-      }
-    })
-
     pixiApp.stage.addChild(model)
     live2dModel = model
     currentIdx.value = idx
     try {
-      localStorage.setItem(STORAGE_KEY, char.id)
+      localStorage.setItem(STORAGE_CHAR_KEY, char.id)
     } catch {
-      // 忽略隐私模式限制
+      // 忽略
     }
 
     if (announce && !isHidden.value && !isPlayingGame.value) {
@@ -175,6 +308,7 @@ function switchCharacter() {
 
 function launchPaperPlane() {
   if (isPlayingGame.value) return
+  showTodo.value = false
   say('变身纸飞机，起飞开火！✈', 1400)
   isPlayingGame.value = true
   if (pixiApp?.ticker) {
@@ -208,11 +342,12 @@ function launchPaperPlane() {
 function toggleHide() {
   isHidden.value = !isHidden.value
   if (isHidden.value) {
+    showTodo.value = false
     pixiApp?.ticker?.stop()
   } else {
     pixiApp?.ticker?.start()
     pixiApp?.renderer?.render(pixiApp.stage)
-    say('我回来啦～继续陪你逛手账！', 3000)
+    say('我回来啦～继续陪你逛博客！', 3000)
   }
 }
 
@@ -224,14 +359,32 @@ async function initLive2D() {
   }
 
   try {
-    const savedId = localStorage.getItem(STORAGE_KEY)
+    const savedId = localStorage.getItem(STORAGE_CHAR_KEY)
     const foundIdx = CHARACTERS.findIndex((c) => c.id === savedId)
-    if (foundIdx >= 0) {
-      currentIdx.value = foundIdx
+    if (foundIdx >= 0) currentIdx.value = foundIdx
+
+    const savedPos = localStorage.getItem(STORAGE_POS_KEY)
+    if (savedPos) {
+      const parsed = JSON.parse(savedPos)
+      if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        posX.value = Math.min(Math.max(0, parsed.x), Math.max(12, window.innerWidth - STAGE_WIDTH - 24))
+        posY.value = Math.min(Math.max(0, parsed.y), Math.max(0, window.innerHeight - STAGE_HEIGHT - 20))
+      }
     }
+
+    const savedTodos = localStorage.getItem(STORAGE_TODO_KEY)
+    if (savedTodos) {
+      const parsedTodos = JSON.parse(savedTodos)
+      if (Array.isArray(parsedTodos)) todos.value = parsedTodos
+    }
+
+    const savedChatter = localStorage.getItem(STORAGE_CHATTER_KEY)
+    if (savedChatter === '0') chatterEnabled.value = false
   } catch {
     // 忽略
   }
+
+  restartChatterTimer()
 
   try {
     await loadScript(withBase('/live2d/vendor/live2dcubismcore.min.js'))
@@ -261,12 +414,22 @@ async function initLive2D() {
   }
 }
 
+function onOutsideClick(e: PointerEvent) {
+  if (!showTodo.value) return
+  if (dockRef.value && !dockRef.value.contains(e.target as Node)) {
+    showTodo.value = false
+  }
+}
+
 onMounted(() => {
   initLive2D()
+  document.addEventListener('pointerdown', onOutsideClick)
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutsideClick)
   if (bubbleTimer) clearTimeout(bubbleTimer)
+  if (chatterTimer) clearInterval(chatterTimer)
   if (activeGame) activeGame.stop()
   if (pixiApp) {
     pixiApp.destroy(false, { children: true })
@@ -276,7 +439,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="whale-dock" data-whale-companion="true">
+  <div
+    ref="dockRef"
+    class="whale-dock"
+    data-whale-companion="true"
+    :style="{ left: `${posX}px`, bottom: `${posY}px` }"
+  >
     <!-- 折叠态迷你召唤按钮 -->
     <button
       v-if="isHidden && !isPlayingGame"
@@ -288,14 +456,44 @@ onBeforeUnmount(() => {
       <span>召唤看板娘</span>
     </button>
 
-    <!-- 展开态左下角动态小人（用 opacity 替代 display:none，避免 WebGL 上下文异常） -->
+    <!-- 展开态动态看板娘 -->
     <div
       class="companion-stage"
-      :class="{ 'is-dormant': isHidden || isPlayingGame }"
+      :class="{ 'is-dormant': isHidden || isPlayingGame, 'is-dragging': isDragging }"
     >
-      <!-- 手账风对话气泡 -->
+      <!-- 随身本地待办小清单 -->
       <Transition name="bubble-fade">
-        <div v-if="bubbleText" class="speech-bubble">
+        <div v-if="showTodo" class="todo-popover glass-panel">
+          <div class="todo-head">
+            <span>☑ 随身待办 ({{ pendingTodoCount }})</span>
+            <button type="button" class="todo-close" @click="showTodo = false">✕</button>
+          </div>
+          <div class="todo-add-row">
+            <input
+              v-model="todoInput"
+              type="text"
+              class="todo-input"
+              placeholder="记一件小事，回车添加..."
+              @keyup.enter="addTodo"
+            />
+            <button type="button" class="todo-add-btn" @click="addTodo">+</button>
+          </div>
+          <ul class="todo-list">
+            <li v-if="todos.length === 0" class="todo-empty">暂无待办，轻松一下吧 ☕</li>
+            <li v-for="t in todos" :key="t.id" class="todo-item" :class="{ done: t.done }">
+              <label class="todo-label">
+                <input type="checkbox" :checked="t.done" @change="toggleTodo(t.id)" />
+                <span>{{ t.text }}</span>
+              </label>
+              <button type="button" class="todo-del" @click="removeTodo(t.id)">×</button>
+            </li>
+          </ul>
+        </div>
+      </Transition>
+
+      <!-- 对话气泡 -->
+      <Transition name="bubble-fade">
+        <div v-if="bubbleText && !showTodo" class="speech-bubble">
           {{ bubbleText }}
         </div>
       </Transition>
@@ -321,10 +519,19 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="tool-btn"
-          title="戳一戳 / 互动动作"
-          @click="playRandomAction"
+          :class="{ active: showTodo }"
+          title="随身本地待办清单"
+          @click="showTodo = !showTodo"
         >
-          💬
+          ☑
+        </button>
+        <button
+          type="button"
+          class="tool-btn"
+          :title="chatterEnabled ? '关闭定时碎碎念' : '开启定时碎碎念'"
+          @click="toggleChatter"
+        >
+          {{ chatterEnabled ? '🔔' : '🔕' }}
         </button>
         <button
           type="button"
@@ -336,11 +543,14 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- Live2D 画布 -->
+      <!-- 支持自由拖拽的 Live2D 画布 -->
       <canvas
         ref="canvasRef"
         class="live2d-canvas"
-        @click="playRandomAction"
+        title="按住可自由拖动，轻点互动"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
       ></canvas>
 
       <div v-if="loadError" class="fallback-badge" @click="launchPaperPlane">
@@ -353,8 +563,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .whale-dock {
   position: fixed;
-  left: 12px;
-  bottom: 0;
   z-index: 45;
   pointer-events: none;
 }
@@ -393,6 +601,10 @@ onBeforeUnmount(() => {
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
+.companion-stage.is-dragging {
+  transition: none;
+}
+
 .companion-stage.is-dormant {
   opacity: 0;
   transform: translateY(14px);
@@ -410,14 +622,19 @@ onBeforeUnmount(() => {
   width: 240px;
   height: 290px;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+}
+
+.is-dragging .live2d-canvas {
+  cursor: grabbing;
 }
 
 .speech-bubble {
   position: absolute;
   left: 14px;
-  bottom: 274px;
-  max-width: 230px;
+  bottom: 276px;
+  max-width: 235px;
   padding: 0.55rem 0.85rem;
   border-radius: 14px 14px 14px 4px;
   background: var(--journal-paper-bg);
@@ -429,13 +646,120 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.companion-tools {
+.todo-popover {
   position: absolute;
-  right: -6px;
-  bottom: 42px;
+  left: 10px;
+  bottom: 274px;
+  width: 256px;
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  background: var(--journal-paper-bg);
+  border: 1px solid var(--journal-paper-border);
+  box-shadow: var(--journal-hover-shadow);
+  pointer-events: auto;
+}
+
+.todo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  margin-bottom: 0.6rem;
+}
+
+.todo-close {
+  border: none;
+  background: transparent;
+  color: var(--vp-c-text-3);
+  cursor: pointer;
+}
+
+.todo-add-row {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+
+.todo-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.34rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--journal-paper-border);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  font-size: 0.78rem;
+  outline: none;
+}
+
+.todo-add-btn {
+  width: 28px;
+  border-radius: 8px;
+  border: none;
+  background: var(--vp-c-brand-1);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.42rem;
+  gap: 0.38rem;
+}
+
+.todo-empty {
+  font-size: 0.78rem;
+  color: var(--vp-c-text-3);
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--vp-c-text-1);
+}
+
+.todo-item.done span {
+  text-decoration: line-through;
+  color: var(--vp-c-text-3);
+}
+
+.todo-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-del {
+  border: none;
+  background: transparent;
+  color: var(--vp-c-text-3);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.companion-tools {
+  position: absolute;
+  right: -8px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
   pointer-events: auto;
   opacity: 0.9;
   transition: opacity 0.2s ease;
@@ -453,7 +777,7 @@ onBeforeUnmount(() => {
   background: var(--journal-paper-bg);
   box-shadow: var(--journal-shadow);
   color: var(--vp-c-text-1);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -461,19 +785,16 @@ onBeforeUnmount(() => {
   transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
 }
 
-.tool-btn:hover {
+.tool-btn:hover,
+.tool-btn.active {
   transform: translateX(2px) scale(1.06);
   border-color: var(--journal-paper-hover-border);
 }
 
 .plane-btn {
   background: var(--vp-c-brand-1);
-  color: #fffdf8;
+  color: #fff;
   border-color: transparent;
-}
-
-.dark .plane-btn {
-  color: #181410;
 }
 
 .plane-btn:hover {

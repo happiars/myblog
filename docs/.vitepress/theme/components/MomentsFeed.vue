@@ -5,6 +5,9 @@ import { momentsData, type MomentItem } from '../../../data/moments'
 const IMAGE_BED_URL = 'https://7bu.top/user/dashboard'
 const LIKE_STORAGE_KEY = 'happiars-blog-moment-likes'
 
+// 安全规范：仅在本地开发环境（npm run dev）向博主本人显示写说说与图床入口，线上构建完全剔除
+const isDevMode = import.meta.env.DEV
+
 // 动态列表（支持本地发一条草稿即时预览）
 const items = ref<MomentItem[]>([...momentsData])
 
@@ -169,28 +172,28 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="banner-actions">
+      <div v-if="isDevMode" class="banner-actions">
         <a
           :href="IMAGE_BED_URL"
           target="_blank"
           rel="noopener noreferrer"
           class="btn-bed"
         >
-          🖼 去 7bu.top 传图
+          🖼 7bu.top 图床（仅本地）
         </a>
         <button
           type="button"
           class="btn-compose"
           @click="showComposer = !showComposer"
         >
-          {{ showComposer ? '收起编辑器' : '✎ 写一条说说' }}
+          {{ showComposer ? '收起编辑器' : '✎ 写说说（仅本地）' }}
         </button>
       </div>
     </section>
 
-    <!-- 可折叠的发说说生成器（配合 7bu.top 图床外链） -->
+    <!-- 仅本地开发环境可见的发说说辅助生成器（线上构建不包含） -->
     <Transition name="slide-fade">
-      <section v-if="showComposer" class="composer-card">
+      <section v-if="isDevMode && showComposer" class="composer-card">
         <div class="composer-header">
           <span>✎ 新建说说（支持贴入 7bu.top 图床直链，最多 9 张）</span>
           <a :href="IMAGE_BED_URL" target="_blank" rel="noopener noreferrer" class="bed-link">

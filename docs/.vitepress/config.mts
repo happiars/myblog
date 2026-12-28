@@ -30,6 +30,7 @@ export default defineConfig({
       { text: '首页', link: '/' },
       { text: '文章', link: '/posts/' },
       { text: '说说', link: '/moments' },
+      { text: '友链', link: '/friends' },
       { text: '关于', link: '/about' }
     ],
 

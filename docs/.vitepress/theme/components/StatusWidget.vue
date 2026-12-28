@@ -1,7 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
+const widgetRef = ref<HTMLElement | null>(null)
 const expanded = ref(false)
+
+function onOutsideClick(e: PointerEvent) {
+  if (!expanded.value) return
+  if (widgetRef.value && !widgetRef.value.contains(e.target as Node)) {
+    expanded.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onOutsideClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutsideClick)
+})
 
 // 你可以随时在这里更新自己的手账小状态
 const statusItems = [
@@ -12,7 +28,7 @@ const statusItems = [
 </script>
 
 <template>
-  <aside class="corner-status" aria-label="手账状态胶囊">
+  <aside ref="widgetRef" class="corner-status" aria-label="手账状态胶囊">
     <Transition name="note-pop">
       <div v-if="expanded" class="status-card">
         <span class="washi-tape rose mini-tape" aria-hidden="true"></span>

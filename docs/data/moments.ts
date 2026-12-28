@@ -24,7 +24,7 @@ export const momentsData: MomentItem[] = [
     mood: '✨ 开心',
     location: '书桌小角落',
     content:
-      '个人博客终于加上了专属的「说说」空间！以后日常随手拍的照片传到 7bu.top 图床，把直链贴进来就能像 QQ 空间一样发九宫格动态啦～',
+      '个人博客终于加上了专属的「说说」空间！以后日常随手拍的照片和碎片想法都可以发在这里啦～',
     images: [],
     tags: ['建站日常', 'QQ空间风'],
     likes: 3

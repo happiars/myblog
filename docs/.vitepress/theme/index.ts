@@ -4,6 +4,8 @@ import Layout from './Layout.vue'
 import HeroProfile from './components/HeroProfile.vue'
 import PostList from './components/PostList.vue'
 import MomentsFeed from './components/MomentsFeed.vue'
+import ActivityHeatmap from './components/ActivityHeatmap.vue'
+import FriendsWall from './components/FriendsWall.vue'
 import './style.css'
 
 export default {
@@ -13,5 +15,7 @@ export default {
     app.component('HeroProfile', HeroProfile)
     app.component('PostList', PostList)
     app.component('MomentsFeed', MomentsFeed)
+    app.component('ActivityHeatmap', ActivityHeatmap)
+    app.component('FriendsWall', FriendsWall)
   }
 } satisfies Theme
