@@ -1,75 +1,63 @@
 /**
- * 液态玻璃主题（Liquid Glass Theme）
- * 仅在 html[data-theme-style="liquid"] 激活时生效，100% 保留原有经典毛玻璃主题不冲突
- * 光学配方：SVG 实时折射滤镜 + 3D 镜面高光棱边 + 高饱和清透水滴材质 + 弹性微动效
+ * 液态玻璃主题（Pure Crystal Liquid Glass）
+ * 仅在 html[data-theme-style="liquid"] 激活时生效，完整保留原有经典毛玻璃主题不冲突
+ * 特点：取消所有实色/渐变背景填充，呈现纯纯的透明水晶玻璃壳（3D 镜面高光棱边 + 轻度水滴折射）
  */
 
 html[data-theme-style='liquid'] {
-  --liquid-backdrop: blur(14px) saturate(155%) brightness(0.95);
-  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(12px) saturate(155%) brightness(0.95);
+  --liquid-backdrop: blur(calc(var(--glass-alpha) * 16px)) saturate(calc(100% + var(--glass-alpha) * 60%));
+  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(calc(var(--glass-alpha) * 14px)) saturate(calc(100% + var(--glass-alpha) * 60%));
 
-  /* 浅色液态玻璃：极度清透水感 + 支持 --glass-alpha 实时调节透明度 */
-  --journal-paper-bg: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, var(--glass-alpha)) 0%,
-    rgba(255, 255, 255, calc(var(--glass-alpha) * 0.72)) 52%,
-    rgba(240, 248, 255, calc(var(--glass-alpha) * 0.88)) 100%
-  );
-  --journal-paper-border: rgba(255, 255, 255, 0.72);
-  --journal-paper-hover-border: rgba(255, 255, 255, 0.95);
+  /* 绑定 --glass-alpha：0% 时为纯透明无底色水晶壳，往右拉平滑增加玻璃底色 */
+  --journal-paper-bg: rgba(255, 255, 255, var(--glass-alpha));
+  --journal-paper-border: rgba(255, 255, 255, 0.58);
+  --journal-paper-hover-border: rgba(255, 255, 255, 0.92);
 
   --journal-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.11),
-    0 2px 8px rgba(15, 23, 42, 0.05),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -8px 20px rgba(148, 197, 255, 0.16),
-    inset 1px 0 0 rgba(255, 255, 255, 0.55);
+    0 12px 32px rgba(15, 23, 42, 0.14),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -6px 16px rgba(255, 255, 255, 0.12),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45);
 
   --journal-hover-shadow:
-    0 22px 48px rgba(15, 23, 42, 0.16),
-    0 4px 12px rgba(79, 110, 247, 0.12),
-    inset 0 2px 2px rgba(255, 255, 255, 0.98),
-    inset 0 -10px 24px rgba(147, 197, 253, 0.24),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+    0 18px 44px rgba(15, 23, 42, 0.2),
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.96),
+    inset 0 -8px 20px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
 
   --vp-c-brand-1: #2563eb;
   --vp-c-brand-2: #1d4ed8;
-  --vp-c-brand-soft: rgba(37, 99, 235, 0.14);
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.16);
 }
 
 html.dark[data-theme-style='liquid'] {
-  --liquid-backdrop: blur(16px) saturate(190%) brightness(1.04);
-  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(14px) saturate(190%) brightness(1.04);
+  --liquid-backdrop: blur(calc(var(--glass-alpha) * 16px)) saturate(calc(100% + var(--glass-alpha) * 60%));
+  --liquid-refract-backdrop: url(#liquid-glass-refract) blur(calc(var(--glass-alpha) * 14px)) saturate(calc(100% + var(--glass-alpha) * 60%));
 
-  /* 暗黑液态玻璃：深海水晶折射质感 + 支持 --glass-alpha 实时调节透明度 */
-  --journal-paper-bg: linear-gradient(
-    135deg,
-    rgba(24, 34, 58, var(--glass-alpha)) 0%,
-    rgba(15, 23, 42, calc(var(--glass-alpha) * 0.82)) 55%,
-    rgba(30, 41, 68, calc(var(--glass-alpha) * 0.92)) 100%
-  );
-  --journal-paper-border: rgba(255, 255, 255, 0.22);
-  --journal-paper-hover-border: rgba(186, 230, 253, 0.55);
+  /* 暗黑模式绑定 --glass-alpha：0% 时为纯透明水晶壳 */
+  --journal-paper-bg: rgba(15, 23, 42, var(--glass-alpha));
+  --journal-paper-border: rgba(255, 255, 255, 0.28);
+  --journal-paper-hover-border: rgba(186, 230, 253, 0.68);
 
   --journal-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
-    inset 0 -10px 22px rgba(56, 189, 248, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+    0 16px 38px rgba(0, 0, 0, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -8px 18px rgba(147, 197, 253, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 
   --journal-hover-shadow:
-    0 24px 54px rgba(0, 0, 0, 0.55),
-    0 0 22px rgba(96, 165, 250, 0.16),
-    inset 0 2px 1.5px rgba(255, 255, 255, 0.46),
-    inset 0 -12px 26px rgba(56, 189, 248, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    0 22px 48px rgba(0, 0, 0, 0.48),
+    0 0 20px rgba(96, 165, 250, 0.18),
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.56),
+    inset 0 -10px 22px rgba(147, 197, 253, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 
   --vp-c-brand-1: #60a5fa;
   --vp-c-brand-2: #93c5fd;
-  --vp-c-brand-soft: rgba(96, 165, 250, 0.2);
+  --vp-c-brand-soft: rgba(96, 165, 250, 0.22);
 }
 
-/* 液态玻璃材质、大圆角与实时背景折射 */
+/* 纯透明水晶玻璃卡片容器 */
 html[data-theme-style='liquid'] .journal-cover,
 html[data-theme-style='liquid'] .journal-card,
 html[data-theme-style='liquid'] .heatmap-card,
@@ -98,7 +86,7 @@ html[data-theme-style='liquid'] .VPDoc.has-aside .content-container {
     border-color 0.28s ease;
 }
 
-/* Chromium 浏览器自动升级为带 SVG feDisplacementMap 实时折射滤镜 */
+/* Chromium 浏览器启用 SVG feDisplacementMap 实时水滴折射 */
 @supports (backdrop-filter: url(#liquid-glass-refract)) {
   html[data-theme-style='liquid'] .journal-cover,
   html[data-theme-style='liquid'] .journal-card,
@@ -106,13 +94,15 @@ html[data-theme-style='liquid'] .VPDoc.has-aside .content-container {
   html[data-theme-style='liquid'] .moment-card,
   html[data-theme-style='liquid'] .friends-banner,
   html[data-theme-style='liquid'] .friend-card,
+  html[data-theme-style='liquid'] .gallery-banner,
+  html[data-theme-style='liquid'] .gallery-day-card,
   html[data-theme-style='liquid'] .heatmap-card,
   html[data-theme-style='liquid'] .glass-doc-card {
     backdrop-filter: var(--liquid-refract-backdrop);
   }
 }
 
-/* 卡片顶部水滴镜面流光扫光条 */
+/* 顶部一缕细腻的玻璃镜面高光条 */
 html[data-theme-style='liquid'] .journal-cover::after,
 html[data-theme-style='liquid'] .journal-card::after,
 html[data-theme-style='liquid'] .moment-card::after,
@@ -123,12 +113,11 @@ html[data-theme-style='liquid'] .friend-card::after {
   left: 8%;
   right: 8%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92), transparent);
   pointer-events: none;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
-/* 悬浮交互：水滴弹性微浮起 */
 html[data-theme-style='liquid'] .journal-card:hover,
 html[data-theme-style='liquid'] .friend-card:hover {
   transform: translateY(-4px) scale(1.008);
@@ -136,7 +125,7 @@ html[data-theme-style='liquid'] .friend-card:hover {
   border-color: var(--journal-paper-hover-border) !important;
 }
 
-/* 液态玻璃悬浮胶囊导航栏（宽屏桌面端呈现 Apple 风格水滴悬浮条） */
+/* 桌面端悬浮透明水晶胶囊导航栏 */
 @media (min-width: 960px) {
   html[data-theme-style='liquid'] .VPNavBar {
     top: 12px !important;
@@ -156,7 +145,7 @@ html[data-theme-style='liquid'] .friend-card:hover {
   }
 }
 
-/* 悬浮按钮与右下角胶囊呈现水滴玻璃球质感 */
+/* 悬浮按钮、胶囊与弹窗也保持纯透明水晶玻璃质感 */
 html[data-theme-style='liquid'] .dock-ball,
 html[data-theme-style='liquid'] .tool-btn {
   border-radius: 999px !important;

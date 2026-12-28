@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, provide } from 'vue'
+import { useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import ArticleHeader from './components/ArticleHeader.vue'
 import GiscusComments from './components/GiscusComments.vue'
 import WhaleCompanion from './components/WhaleCompanion.vue'
 import FloatingDock from './components/FloatingDock.vue'
+import MotionEnhancer, { runCircularThemeTransition } from './components/MotionEnhancer.vue'
 
 const { Layout } = DefaultTheme
+const { isDark } = useData()
+
+// 原地接管 VitePress 原生白天/黑夜切换按钮（不改动任何按钮位置）
+provide('toggle-appearance', ({ clientX, clientY }: MouseEvent) => {
+  runCircularThemeTransition(isDark, { clientX, clientY })
+})
 
 let swallowNextClickUntil = 0
 
@@ -59,6 +67,7 @@ onBeforeUnmount(() => {
       <GiscusComments />
     </template>
     <template #layout-bottom>
+      <MotionEnhancer />
       <WhaleCompanion />
       <FloatingDock />
     </template>

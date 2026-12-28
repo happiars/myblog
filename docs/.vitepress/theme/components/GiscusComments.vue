@@ -7,6 +7,12 @@ const { isDark, page } = useData()
 const route = useRoute()
 const containerRef = ref<HTMLDivElement | null>(null)
 
+const LIGHT_GLASS_THEME_URL = 'https://happiars.github.io/myblog/giscus-light.css'
+
+function resolveGiscusTheme(): string {
+  return isDark.value ? 'transparent_dark' : LIGHT_GLASS_THEME_URL
+}
+
 const isConfigured = computed(
   () => Boolean(giscusConfig.repo && giscusConfig.repoId && giscusConfig.categoryId)
 )
@@ -37,7 +43,7 @@ function mountGiscus() {
   script.setAttribute('data-reactions-enabled', '1')
   script.setAttribute('data-emit-metadata', '0')
   script.setAttribute('data-input-position', 'top')
-  script.setAttribute('data-theme', isDark.value ? 'transparent_dark' : 'light')
+  script.setAttribute('data-theme', resolveGiscusTheme())
   script.setAttribute('data-lang', 'zh-CN')
   containerRef.value.appendChild(script)
 }
@@ -49,7 +55,7 @@ function syncTheme() {
     {
       giscus: {
         setConfig: {
-          theme: isDark.value ? 'transparent_dark' : 'light'
+          theme: resolveGiscusTheme()
         }
       }
     },

@@ -1,0 +1,69 @@
+/*!
+ * 浅色微透液态玻璃 / 磨砂玻璃 Giscus 评论主题
+ */
+main {
+  --color-prettylights-syntax-comment: #6e7781;
+  --color-prettylights-syntax-constant: #0550ae;
+  --color-prettylights-syntax-entity: #8250df;
+  --color-prettylights-syntax-storage-modifier-import: #24292f;
+  --color-prettylights-syntax-entity-tag: #116329;
+  --color-prettylights-syntax-keyword: #cf222e;
+  --color-prettylights-syntax-string: #0a3069;
+  --color-prettylights-syntax-variable: #953800;
+
+  --color-btn-text: #0f172a;
+  --color-btn-bg: rgba(255, 255, 255, 0.24);
+  --color-btn-border: rgba(255, 255, 255, 0.65);
+  --color-btn-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --color-btn-inset-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --color-btn-hover-bg: rgba(255, 255, 255, 0.45);
+  --color-btn-hover-border: rgba(37, 99, 235, 0.5);
+  --color-btn-active-bg: rgba(255, 255, 255, 0.35);
+  --color-btn-selected-bg: rgba(255, 255, 255, 0.45);
+
+  --color-btn-primary-text: #ffffff;
+  --color-btn-primary-bg: rgba(37, 99, 235, 0.88);
+  --color-btn-primary-border: rgba(255, 255, 255, 0.45);
+  --color-btn-primary-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+  --color-btn-primary-inset-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --color-btn-primary-hover-bg: #1d4ed8;
+  --color-btn-primary-hover-border: rgba(255, 255, 255, 0.65);
+  --color-btn-primary-selected-bg: #1d4ed8;
+
+  --color-fg-default: #0f172a;
+  --color-fg-muted: #334155;
+  --color-fg-subtle: #475569;
+
+  --color-canvas-default: transparent;
+  --color-canvas-overlay: rgba(255, 255, 255, 0.82);
+  --color-canvas-inset: rgba(255, 255, 255, 0.14);
+  --color-canvas-subtle: rgba(255, 255, 255, 0.18);
+
+  --color-border-default: rgba(255, 255, 255, 0.58);
+  --color-border-muted: rgba(255, 255, 255, 0.35);
+  --color-neutral-muted: rgba(148, 163, 184, 0.16);
+  --color-accent-fg: #2563eb;
+  --color-accent-emphasis: #2563eb;
+  --color-accent-muted: rgba(37, 99, 235, 0.32);
+  --color-accent-subtle: rgba(37, 99, 235, 0.14);
+}
+
+main .gsc-comment-box,
+main .gsc-comment,
+main .gsc-reply-box {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62) !important;
+  border-radius: 18px !important;
+  backdrop-filter: blur(8px) saturate(145%);
+  -webkit-backdrop-filter: blur(8px) saturate(145%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+main .gsc-comment-box-textarea {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 12px !important;
+}
+
+main .gsc-comment-box-tabs {
+  background: transparent !important;
+}
