@@ -1,0 +1,47 @@
+[
+  {
+    "id": "m-1798444871700",
+    "date": "2026-12-28 16:01",
+    "mood": "✨ 开心",
+    "content": "图床测试ing",
+    "images": [
+      "https://bu.dusays.com/2026/12/28/6b3211ab70051.webp",
+      "https://bu.dusays.com/2026/12/28/6b3211acccd23.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211ad272b5.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211ad46c02.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211ad9123f.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211adb5e09.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211ae2ef7d.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211af248fd.jpg",
+      "https://bu.dusays.com/2026/12/28/6b3211afece09.png"
+    ],
+    "tags": [],
+    "likes": 0
+  },
+  {
+    "id": "m-20261228-01",
+    "date": "2026-12-28 15:00",
+    "mood": "✨ 开心",
+    "location": "书桌小角落",
+    "content": "个人博客终于加上了专属的「说说」空间！以后日常随手拍的照片和碎片想法都可以发在这里啦～",
+    "images": [],
+    "tags": [
+      "建站日常",
+      "QQ空间风"
+    ],
+    "likes": 3
+  },
+  {
+    "id": "m-20261227-02",
+    "date": "2026-12-27 21:30",
+    "mood": "✈ 摸鱼中",
+    "location": "happiars 的手账本",
+    "content": "给左下角请来了魔法少女 Mao 和 DeepSeek 鲸鱼娘，点旁边的 ✈ 按钮还能直接变身纸飞机轰炸当前网页，解压神器！",
+    "images": [],
+    "tags": [
+      "Live2D",
+      "小彩蛋"
+    ],
+    "likes": 5
+  }
+]

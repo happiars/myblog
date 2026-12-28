@@ -1,6 +1,6 @@
 ---
 title: 欢迎来到我的博客
-date: 2026-12-28
+date: 2026-12-27
 description: 第一篇示例文章，介绍如何用 Markdown 写新文章并自动发布到 GitHub Pages。
 tags:
   - 随笔

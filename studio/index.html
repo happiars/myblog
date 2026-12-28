@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog Studio · happiars 本地专属控制台</title>
+  <style>
+    :root {
+      --bg: #eef2ff;
+      --panel: rgba(255, 255, 255, 0.78);
+      --panel-solid: #ffffff;
+      --border: rgba(148, 163, 184, 0.28);
+      --text: #182032;
+      --text-2: #526077;
+      --text-3: #8391a7;
+      --brand: #4f6ef7;
+      --brand-hover: #3b57db;
+      --danger: #e11d48;
+      --ok: #059669;
+      --radius: 16px;
+      --shadow: 0 8px 28px rgba(31, 41, 80, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(at 15% 15%, rgba(196, 181, 253, 0.45) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(147, 197, 253, 0.5) 0px, transparent 50%),
+        radial-gradient(at 70% 85%, rgba(251, 207, 232, 0.42) 0px, transparent 52%),
+        #f1f5ff;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f6ef7, #a855f7);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .brand-title { font-weight: 700; font-size: 15px; }
+    .brand-sub { font-size: 11px; color: var(--text-3); }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-2);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: all 0.16s ease;
+    }
+
+    .nav-btn:hover { background: rgba(79, 110, 247, 0.08); color: var(--text); }
+    .nav-btn.active {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(79, 110, 247, 0.3);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .ext-link {
+      color: var(--text-2);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .ext-link:hover { background: rgba(79, 110, 247, 0.08); color: var(--brand); }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .page-title { font-size: 16px; font-weight: 700; }
+    .git-badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(79, 110, 247, 0.12);
+      color: var(--brand);
+      font-weight: 500;
+    }
+    .git-badge.clean { background: rgba(5, 150, 105, 0.12); color: var(--ok); }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-solid);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+      border-color: transparent;
+    }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-danger { color: var(--danger); }
+    .btn-danger:hover { border-color: var(--danger); background: rgba(225, 29, 72, 0.06); }
+
+    .content { padding: 22px 24px; flex: 1; }
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+
+    /* 文章编辑器布局 */
+    .posts-layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .post-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 70vh; overflow-y: auto; }
+    .post-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .post-item:hover { border-color: var(--brand); }
+    .post-item.active { background: rgba(79, 110, 247, 0.12); border-color: var(--brand); }
+    .post-item-title { font-weight: 600; font-size: 14px; }
+    .post-item-meta { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .input, .textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .input:focus, .textarea:focus { border-color: var(--brand); }
+
+    .editor-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .md-editor {
+      min-height: 420px;
+      resize: vertical;
+      font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      line-height: 1.7;
+    }
+
+    .md-preview {
+      min-height: 420px;
+      max-height: 600px;
+      overflow-y: auto;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.72);
+      line-height: 1.75;
+      font-size: 14.5px;
+    }
+    .md-preview h1, .md-preview h2, .md-preview h3 { margin-top: 0.8em; }
+    .md-preview img { max-width: 100%; border-radius: 10px; }
+    .md-preview pre { background: #1e293b; color: #f8fafc; padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+    .md-preview code { background: rgba(79, 110, 247, 0.1); padding: 1px 5px; border-radius: 4px; }
+    .md-preview pre code { background: transparent; padding: 0; }
+    .md-preview blockquote { border-left: 3px solid var(--brand); margin: 8px 0; padding: 4px 12px; color: var(--text-2); }
+
+    /* 说说、壁纸、友链卡片 */
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .wp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .wp-thumb {
+      height: 130px;
+      border-radius: 12px;
+      background-size: cover;
+      background-position: center;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .photo-mini-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .photo-mini-grid img {
+      width: 78px;
+      height: 78px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tag-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(79, 110, 247, 0.12);
+      color: var(--brand);
+    }
+
+    /* Toast 与发布弹窗 */
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 100;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #182032;
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-box {
+      width: 500px;
+      max-width: 100%;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+    .log-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">H</div>
+        <div>
+          <div class="brand-title">Blog Studio</div>
+          <div class="brand-sub">仅本机可见 · 安全离线后台</div>
+        </div>
+      </div>
+
+      <button class="nav-btn active" data-tab="posts">📝 文章管理</button>
+      <button class="nav-btn" data-tab="moments">💬 说说管理</button>
+      <button class="nav-btn" data-tab="wallpapers">🖼 壁纸管理</button>
+      <button class="nav-btn" data-tab="friends">🤝 友链管理</button>
+      <button class="nav-btn" data-tab="settings">⚙ 图床与同步设置</button>
+
+      <div class="sidebar-foot">
+        <a class="ext-link" href="http://localhost:5173/" target="_blank">👀 打开本地博客预览 ↗</a>
+        <a class="ext-link" href="https://happiars.github.io/myblog/" target="_blank">🌐 打开公网线上博客 ↗</a>
+        <a class="ext-link" href="https://7bu.top/user/dashboard" target="_blank">🖼 打开 7bu.top 仪表盘 ↗</a>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="page-title" id="pageTitle">文章管理</span>
+          <span class="git-badge" id="gitBadge">检查状态中…</span>
+        </div>
+        <div class="row">
+          <button class="btn" id="refreshBtn">↻ 刷新</button>
+          <button class="btn btn-primary" id="openPublishBtn">🚀 一键同步到 GitHub</button>
+        </div>
+      </header>
+
+      <main class="content" id="viewRoot"></main>
+    </div>
+  </div>
+
+  <!-- 隐藏的图片文件选择器（支持 7bu.top 直传） -->
+  <input type="file" id="hiddenFileInput" accept="image/*" style="display:none" />
+
+  <!-- 一键发布弹窗 -->
+  <div class="modal-mask" id="publishModal">
+    <div class="modal-box">
+      <div class="row-between" style="margin-bottom:12px;">
+        <strong style="font-size:16px;">🚀 一键同步到 GitHub Pages</strong>
+        <button class="btn" id="closePublishBtn">✕</button>
+      </div>
+      <p style="margin:0 0 10px;font-size:13px;color:var(--text-2);">
+        将自动执行 <code>git add .</code> → <code>git commit</code> → 自动识别系统代理 <code>git push origin main</code>，推送后约 1 分钟上线。
+      </p>
+      <input class="input" id="commitMsgInput" placeholder="输入提交说明（例如：post: 发布新说说与文章）" />
+      <div class="log-box" id="publishLog"></div>
+      <div class="row-between" style="margin-top:14px;">
+        <a href="https://github.com/happiars/myblog/actions" target="_blank" style="font-size:12px;color:var(--brand);text-decoration:none;">查看 Actions 部署进度 ↗</a>
+        <button class="btn btn-primary" id="confirmPublishBtn">确认推送上线</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      tab: 'posts',
+      posts: [],
+      activeSlug: null,
+      draftPost: null,
+      moments: [],
+      wallpapers: [],
+      friends: [],
+      settings: { imageBedEndpoint: 'https://7bu.top/api/v1/upload', imageBedToken: '', gitProxy: '' },
+      autoProxy: '',
+      git: { changedCount: 0, files: [], branch: 'main' }
+    }
+
+    const TITLES = {
+      posts: '📝 文章管理',
+      moments: '💬 说说管理',
+      wallpapers: '🖼 壁纸管理',
+      friends: '🤝 友链管理',
+      settings: '⚙ 图床与同步设置'
+    }
+
+    let uploadTargetCallback = null
+
+    function toast(msg) {
+      const el = document.getElementById('toast')
+      el.textContent = msg
+      el.classList.add('show')
+      clearTimeout(toast._t)
+      toast._t = setTimeout(() => el.classList.remove('show'), 2800)
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts
+      })
+      const data = await res.json()
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `HTTP ${res.status}`)
+      }
+      return data
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+    }
+
+    // 轻量零依赖 Markdown 实时预览渲染器
+    function renderMarkdown(md) {
+      let html = escapeHtml(md || '')
+      html = html.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, _lang, code) => `<pre><code>${code}</code></pre>`)
+      html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>')
+      html = html.replace(/!\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, '<img src="$2" alt="$1" />')
+      html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank">$1</a>')
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
+      html = html.replace(/^- (.+)$/gm, '<li>$1</li>')
+      html = html.replace(/\n\n+/g, '<br/><br/>')
+      return html
+    }
+
+    function todayStr() {
+      const d = new Date()
+      const p = (n) => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    }
+
+    function nowDateTime() {
+      const d = new Date()
+      const p = (n) => String(n).padStart(2, '0')
+      return `${todayStr()} ${p(d.getHours())}:${p(d.getMinutes())}`
+    }
+
+    function triggerImageUpload(cb) {
+      uploadTargetCallback = cb
+      const input = document.getElementById('hiddenFileInput')
+      input.value = ''
+      input.click()
+    }
+
+    document.getElementById('hiddenFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0]
+      if (!file || !uploadTargetCallback) return
+      toast('正在上传图片到 7bu.top…')
+      const reader = new FileReader()
+      reader.onload = async () => {
+        try {
+          const res = await api('/api/upload-image', {
+            method: 'POST',
+            body: JSON.stringify({
+              filename: file.name,
+              mimeType: file.type || 'image/png',
+              base64: reader.result
+            })
+          })
+          uploadTargetCallback(res.url)
+          toast('图片上传成功，已自动填入直链！')
+        } catch (err) {
+          toast(err.message)
+        }
+      }
+      reader.readAsDataURL(file)
+    })
+
+    async function refreshGitStatus() {
+      try {
+        const res = await api('/api/git/status')
+        state.git = res
+        const badge = document.getElementById('gitBadge')
+        if (res.changedCount > 0) {
+          badge.textContent = `${res.branch} · ${res.changedCount} 处未同步改动`
+          badge.className = 'git-badge'
+        } else {
+          badge.textContent = `${res.branch} · 工作区已同步`
+          badge.className = 'git-badge clean'
+        }
+      } catch {
+        document.getElementById('gitBadge').textContent = 'Git 状态未知'
+      }
+    }
+
+    async function loadAll() {
+      const [p, m, w, f, s] = await Promise.all([
+        api('/api/posts'),
+        api('/api/moments'),
+        api('/api/wallpapers'),
+        api('/api/friends'),
+        api('/api/settings')
+      ])
+      state.posts = p.posts
+      state.moments = m.data
+      state.wallpapers = w.data
+      state.friends = f.data
+      state.settings = s.settings
+      state.autoProxy = s.autoProxy
+      if (!state.draftPost && state.posts.length > 0) {
+        selectPost(state.posts[0].slug, false)
+      }
+      await refreshGitStatus()
+      render()
+    }
+
+    function selectPost(slug, doRender = true) {
+      const found = state.posts.find((p) => p.slug === slug)
+      if (!found) return
+      state.activeSlug = slug
+      state.draftPost = {
+        originalSlug: found.slug,
+        slug: found.slug,
+        title: found.title,
+        date: found.date,
+        description: found.description,
+        tagsText: (found.tags || []).join(', '),
+        body: found.body
+      }
+      if (doRender) render()
+    }
+
+    function createNewPost() {
+      state.activeSlug = null
+      state.draftPost = {
+        originalSlug: '',
+        slug: `post-${todayStr()}`,
+        title: '',
+        date: todayStr(),
+        description: '',
+        tagsText: '随笔',
+        body: '# 新文章标题\n\n在这里开始写作……\n'
+      }
+      render()
+    }
+
+    function renderPostsView(root) {
+      const d = state.draftPost || {
+        originalSlug: '',
+        slug: `post-${todayStr()}`,
+        title: '',
+        date: todayStr(),
+        description: '',
+        tagsText: '',
+        body: ''
+      }
+
+      root.innerHTML = `
+        <div class="posts-layout">
+          <div class="card">
+            <div class="row-between">
+              <strong>全部文章 (${state.posts.length})</strong>
+              <button class="btn btn-primary" id="newPostBtn">+ 新建</button>
+            </div>
+            <div class="post-list">
+              ${state.posts
+                .map(
+                  (p) => `
+                <div class="post-item ${p.slug === state.activeSlug ? 'active' : ''}" data-slug="${escapeHtml(p.slug)}">
+                  <div class="post-item-title">${escapeHtml(p.title || p.slug)}</div>
+                  <div class="post-item-meta">${escapeHtml(p.date || '')} · ${escapeHtml(p.slug)}.md</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom:12px;">
+              <strong>${d.originalSlug ? `编辑：${escapeHtml(d.originalSlug)}.md` : '新建文章'}</strong>
+              <div class="row">
+                <button class="btn" id="uploadPostImgBtn">🖼 上传插图到 7bu.top</button>
+                ${d.originalSlug ? '<button class="btn btn-danger" id="delPostBtn">删除</button>' : ''}
+                <button class="btn btn-primary" id="savePostBtn">💾 保存文章</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <input class="input" id="pTitle" placeholder="文章标题" value="${escapeHtml(d.title)}" />
+              <input class="input" id="pSlug" placeholder="文件名 slug（英文/拼音）" value="${escapeHtml(d.slug)}" />
+              <input class="input" id="pDate" placeholder="发布日期 YYYY-MM-DD" value="${escapeHtml(d.date)}" />
+              <input class="input" id="pTags" placeholder="标签（逗号分隔，如 笔记, 日常）" value="${escapeHtml(d.tagsText)}" />
+            </div>
+            <input class="input" id="pDesc" placeholder="一句话摘要（显示在首页卡片上）" value="${escapeHtml(d.description)}" />
+
+            <div class="editor-split">
+              <textarea class="textarea md-editor" id="pBody" placeholder="使用 Markdown 编写正文...">${escapeHtml(d.body)}</textarea>
+              <div class="md-preview" id="pPreview">${renderMarkdown(d.body)}</div>
+            </div>
+          </div>
+        </div>
+      `
+
+      root.querySelectorAll('.post-item').forEach((el) => {
+        el.addEventListener('click', () => selectPost(el.dataset.slug))
+      })
+      document.getElementById('newPostBtn').addEventListener('click', createNewPost)
+
+      const bodyEl = document.getElementById('pBody')
+      const previewEl = document.getElementById('pPreview')
+      bodyEl.addEventListener('input', () => {
+        previewEl.innerHTML = renderMarkdown(bodyEl.value)
+      })
+
+      document.getElementById('uploadPostImgBtn').addEventListener('click', () => {
+        triggerImageUpload((url) => {
+          bodyEl.value += `\n![配图](${url})\n`
+          previewEl.innerHTML = renderMarkdown(bodyEl.value)
+        })
+      })
+
+      document.getElementById('savePostBtn').addEventListener('click', async () => {
+        try {
+          const payload = {
+            originalSlug: d.originalSlug,
+            slug: document.getElementById('pSlug').value.trim(),
+            title: document.getElementById('pTitle').value.trim(),
+            date: document.getElementById('pDate').value.trim(),
+            description: document.getElementById('pDesc').value.trim(),
+            tags: document.getElementById('pTags').value.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+            body: bodyEl.value
+          }
+          const res = await api('/api/posts', { method: 'POST', body: JSON.stringify(payload) })
+          state.posts = res.posts
+          selectPost(res.slug, false)
+          await refreshGitStatus()
+          render()
+          toast('文章已保存到本地！')
+        } catch (err) {
+          toast(err.message)
+        }
+      })
+
+      const delBtn = document.getElementById('delPostBtn')
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`确定删除文章「${d.title || d.originalSlug}」吗？`)) return
+          const res = await api(`/api/posts/${encodeURIComponent(d.originalSlug)}`, { method: 'DELETE' })
+          state.posts = res.posts
+          state.draftPost = null
+          state.activeSlug = null
+          if (state.posts.length > 0) selectPost(state.posts[0].slug, false)
+          await refreshGitStatus()
+          render()
+          toast('文章已删除')
+        })
+      }
+    }
+
+    function renderMomentsView(root) {
+      root.innerHTML = `
+        <div class="stack">
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;">
+              <strong>✎ 发布新说说（直接写入 docs/data/moments.json）</strong>
+              <button class="btn" id="uploadMomentImgBtn">🖼 选图直传 7bu.top</button>
+            </div>
+            <textarea class="textarea" id="mContent" rows="3" placeholder="此刻在想什么？写一条新鲜事…"></textarea>
+            <textarea class="textarea" id="mImages" rows="2" style="margin-top:8px;font-family:monospace;font-size:12px;" placeholder="图片直链（每行一张，最多 9 张，可粘贴 7bu.top 链接或点右上角直传）"></textarea>
+            <div class="form-grid" style="margin-top:8px;grid-template-columns:repeat(3,1fr);">
+              <input class="input" id="mMood" value="✨ 开心" placeholder="心情（如 ☕ 摸鱼中）" />
+              <input class="input" id="mLoc" placeholder="地点（可选）" />
+              <input class="input" id="mTags" placeholder="标签（空格或逗号分隔）" />
+            </div>
+            <div class="row-between">
+              <span style="font-size:12px;color:var(--text-3);">保存后刷新本地预览即可见，点右上角「一键同步」即可上线</span>
+              <button class="btn btn-primary" id="addMomentBtn">发布并保存说说</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            ${state.moments
+              .map(
+                (m, idx) => `
+              <div class="card">
+                <div class="row-between">
+                  <div class="row">
+                    <strong>${escapeHtml(m.date)}</strong>
+                    ${m.mood ? `<span class="tag-chip">${escapeHtml(m.mood)}</span>` : ''}
+                    ${m.location ? `<span style="font-size:12px;color:var(--text-3);">📍 ${escapeHtml(m.location)}</span>` : ''}
+                  </div>
+                  <button class="btn btn-danger" data-del-moment="${idx}">删除</button>
+                </div>
+                <p style="margin:10px 0 0;white-space:pre-wrap;line-height:1.7;">${escapeHtml(m.content)}</p>
+                ${
+                  m.images?.length
+                    ? `<div class="photo-mini-grid">${m.images.map((u) => `<img src="${escapeHtml(u)}" />`).join('')}</div>`
+                    : ''
+                }
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+
+      document.getElementById('uploadMomentImgBtn').addEventListener('click', () => {
+        triggerImageUpload((url) => {
+          const el = document.getElementById('mImages')
+          el.value = el.value.trim() ? `${el.value.trim()}\n${url}` : url
+        })
+      })
+
+      document.getElementById('addMomentBtn').addEventListener('click', async () => {
+        const content = document.getElementById('mContent').value.trim()
+        const images = document.getElementById('mImages').value.split(/\r?\n/).map((s) => s.trim()).filter((s) => s.startsWith('http'))
+        if (!content && images.length === 0) return toast('请至少填写文字或图片链接')
+        const item = {
+          id: `m-${Date.now()}`,
+          date: nowDateTime(),
+          mood: document.getElementById('mMood').value.trim() || undefined,
+          location: document.getElementById('mLoc').value.trim() || undefined,
+          content,
+          images: images.slice(0, 9),
+          tags: document.getElementById('mTags').value.split(/[,，\s]+/).map((s) => s.replace(/^#/, '').trim()).filter(Boolean),
+          likes: 0
+        }
+        const next = [item, ...state.moments]
+        const res = await api('/api/moments', { method: 'PUT', body: JSON.stringify({ data: next }) })
+        state.moments = res.data
+        await refreshGitStatus()
+        render()
+        toast('新说说已保存到本地！')
+      })
+
+      root.querySelectorAll('[data-del-moment]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.delMoment)
+          if (!confirm('确定删除这条说说吗？')) return
+          const next = state.moments.filter((_, i) => i !== idx)
+          const res = await api('/api/moments', { method: 'PUT', body: JSON.stringify({ data: next }) })
+          state.moments = res.data
+          await refreshGitStatus()
+          render()
+          toast('说说已删除')
+        })
+      })
+    }
+
+    function renderWallpapersView(root) {
+      root.innerHTML = `
+        <div class="stack">
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;">
+              <strong>+ 添加新壁纸（仅你在后台管理，线上访客只能切换以下预设）</strong>
+              <button class="btn" id="uploadWpBtn">🖼 选图直传 7bu.top</button>
+            </div>
+            <div class="form-grid">
+              <input class="input" id="wpName" placeholder="壁纸名称（如：芙宁娜）" />
+              <input class="input" id="wpUrl" placeholder="高清图床直链（https://...）" />
+            </div>
+            <button class="btn btn-primary" id="addWpBtn">添加并保存壁纸</button>
+          </div>
+
+          <div class="wp-grid">
+            ${state.wallpapers
+              .map(
+                (w, idx) => `
+              <div class="card">
+                <div class="wp-thumb" style="${w.imageUrl ? `background-image:url('${escapeHtml(w.imageUrl)}')` : `background:${w.lightGradient}`}"></div>
+                <div class="row-between">
+                  <strong>${escapeHtml(w.name)} ${idx === 0 ? '<span class="tag-chip">默认</span>' : ''}</strong>
+                  <div class="row">
+                    ${idx > 0 ? `<button class="btn" data-top-wp="${idx}">设为默认</button>` : ''}
+                    <button class="btn btn-danger" data-del-wp="${idx}">删除</button>
+                  </div>
+                </div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+
+      document.getElementById('uploadWpBtn').addEventListener('click', () => {
+        triggerImageUpload((url) => {
+          document.getElementById('wpUrl').value = url
+        })
+      })
+
+      document.getElementById('addWpBtn').addEventListener('click', async () => {
+        const name = document.getElementById('wpName').value.trim()
+        const imageUrl = document.getElementById('wpUrl').value.trim()
+        if (!name || !imageUrl) return toast('请填写壁纸名称与图片直链')
+        const item = {
+          id: `wp-${Date.now()}`,
+          name,
+          imageUrl,
+          lightGradient: 'linear-gradient(135deg, #eef3ff 0%, #f9eff7 100%)',
+          darkGradient: 'linear-gradient(135deg, #0b1020 0%, #131831 100%)'
+        }
+        const next = [item, ...state.wallpapers]
+        const res = await api('/api/wallpapers', { method: 'PUT', body: JSON.stringify({ data: next }) })
+        state.wallpapers = res.data
+        await refreshGitStatus()
+        render()
+        toast('壁纸已添加并设为默认！')
+      })
+
+      root.querySelectorAll('[data-top-wp]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.topWp)
+          const item = state.wallpapers[idx]
+          const next = [item, ...state.wallpapers.filter((_, i) => i !== idx)]
+          const res = await api('/api/wallpapers', { method: 'PUT', body: JSON.stringify({ data: next }) })
+          state.wallpapers = res.data
+          await refreshGitStatus()
+          render()
+          toast(`已将「${item.name}」设为默认壁纸`)
+        })
+      })
+
+      root.querySelectorAll('[data-del-wp]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.delWp)
+          if (state.wallpapers.length <= 1) return toast('至少保留一张壁纸')
+          const next = state.wallpapers.filter((_, i) => i !== idx)
+          const res = await api('/api/wallpapers', { method: 'PUT', body: JSON.stringify({ data: next }) })
+          state.wallpapers = res.data
+          await refreshGitStatus()
+          render()
+          toast('壁纸已删除')
+        })
+      })
+    }
+
+    function renderFriendsView(root) {
+      root.innerHTML = `
+        <div class="stack">
+          <div class="card">
+            <strong style="display:block;margin-bottom:10px;">+ 添加友链</strong>
+            <div class="form-grid">
+              <input class="input" id="fName" placeholder="站点名称" />
+              <input class="input" id="fUrl" placeholder="站点网址（https://...）" />
+              <input class="input" id="fAvatar" placeholder="头像直链（可选）" />
+              <input class="input" id="fTag" placeholder="标签（如：好友 / 技术）" />
+            </div>
+            <input class="input" id="fBio" placeholder="一句话简介" style="margin-bottom:10px;" />
+            <button class="btn btn-primary" id="addFriendBtn">添加友链</button>
+          </div>
+
+          <div class="stack">
+            ${state.friends
+              .map(
+                (f, idx) => `
+              <div class="card row-between">
+                <div>
+                  <strong>${escapeHtml(f.name)}</strong> ${f.tag ? `<span class="tag-chip">${escapeHtml(f.tag)}</span>` : ''}
+                  <div style="font-size:12px;color:var(--brand);margin-top:2px;">${escapeHtml(f.url)}</div>
+                  <div style="font-size:13px;color:var(--text-2);margin-top:4px;">${escapeHtml(f.bio)}</div>
+                </div>
+                <button class="btn btn-danger" data-del-friend="${idx}">删除</button>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+
+      document.getElementById('addFriendBtn').addEventListener('click', async () => {
+        const name = document.getElementById('fName').value.trim()
+        const url = document.getElementById('fUrl').value.trim()
+        if (!name || !url) return toast('请填写名称和网址')
+        const next = [
+          ...state.friends,
+          {
+            name,
+            url,
+            avatar: document.getElementById('fAvatar').value.trim(),
+            tag: document.getElementById('fTag').value.trim(),
+            bio: document.getElementById('fBio').value.trim()
+          }
+        ]
+        const res = await api('/api/friends', { method: 'PUT', body: JSON.stringify({ data: next }) })
+        state.friends = res.data
+        await refreshGitStatus()
+        render()
+        toast('友链已保存')
+      })
+
+      root.querySelectorAll('[data-del-friend]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.delFriend)
+          const next = state.friends.filter((_, i) => i !== idx)
+          const res = await api('/api/friends', { method: 'PUT', body: JSON.stringify({ data: next }) })
+          state.friends = res.data
+          await refreshGitStatus()
+          render()
+          toast('友链已删除')
+        })
+      })
+    }
+
+    function renderSettingsView(root) {
+      const s = state.settings
+      root.innerHTML = `
+        <div class="card stack" style="max-width:680px;">
+          <div>
+            <strong>🖼 7bu.top 图床直传配置（保存在本地 studio/secrets.local.json，已加入 .gitignore，绝不上传 GitHub）</strong>
+            <p style="font-size:12.5px;color:var(--text-2);margin:6px 0 0;">
+              前往 <a href="https://7bu.top/user/dashboard" target="_blank" style="color:var(--brand);">7bu.top 仪表盘</a> 生成 API Token 填入下方，即可在「文章」「说说」「壁纸」里直接选本地图片一键上传！
+            </p>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--text-2);">图床上传接口 URL</label>
+            <input class="input" id="sEndpoint" value="${escapeHtml(s.imageBedEndpoint || 'https://7bu.top/api/v1/upload')}" />
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--text-2);">7bu.top API Token（纯本地加密隔离）</label>
+            <input class="input" id="sToken" type="password" placeholder="粘贴你的 Bearer Token" value="${escapeHtml(s.imageBedToken || '')}" />
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--text-2);">Git 推送代理（留空则自动识别 Windows 系统代理：${escapeHtml(state.autoProxy || '未开启')}）</label>
+            <input class="input" id="sProxy" placeholder="例如 http://127.0.0.1:26001（留空自动识别）" value="${escapeHtml(s.gitProxy || '')}" />
+          </div>
+          <div>
+            <button class="btn btn-primary" id="saveSettingsBtn">💾 保存本地私有设置</button>
+          </div>
+        </div>
+      `
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+        const next = {
+          imageBedEndpoint: document.getElementById('sEndpoint').value.trim(),
+          imageBedToken: document.getElementById('sToken').value.trim(),
+          gitProxy: document.getElementById('sProxy').value.trim()
+        }
+        const res = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ settings: next }) })
+        state.settings = res.settings
+        toast('私有设置已保存到本地（不会推送到 GitHub）')
+      })
+    }
+
+    function render() {
+      document.getElementById('pageTitle').textContent = TITLES[state.tab]
+      document.querySelectorAll('.nav-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === state.tab)
+      })
+      const root = document.getElementById('viewRoot')
+      if (state.tab === 'posts') renderPostsView(root)
+      else if (state.tab === 'moments') renderMomentsView(root)
+      else if (state.tab === 'wallpapers') renderWallpapersView(root)
+      else if (state.tab === 'friends') renderFriendsView(root)
+      else renderSettingsView(root)
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.tab
+        render()
+      })
+    })
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      loadAll().then(() => toast('已刷新本地数据'))
+    })
+
+    // 一键发布弹窗交互
+    const modal = document.getElementById('publishModal')
+    document.getElementById('openPublishBtn').addEventListener('click', () => {
+      document.getElementById('commitMsgInput').value = `update: 更新博客内容 (${nowDateTime()})`
+      const logBox = document.getElementById('publishLog')
+      logBox.style.display = 'none'
+      logBox.textContent = ''
+      modal.classList.add('open')
+    })
+    document.getElementById('closePublishBtn').addEventListener('click', () => modal.classList.remove('open'))
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open')
+    })
+
+    document.getElementById('confirmPublishBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('confirmPublishBtn')
+      const logBox = document.getElementById('publishLog')
+      btn.disabled = true
+      btn.textContent = '推送中…'
+      logBox.style.display = 'block'
+      logBox.textContent = '正在执行 git add / commit / push…\n'
+      try {
+        const res = await api('/api/git/publish', {
+          method: 'POST',
+          body: JSON.stringify({ message: document.getElementById('commitMsgInput').value })
+        })
+        logBox.textContent = res.logs.join('\n')
+        await refreshGitStatus()
+        toast('🚀 已成功推送到 GitHub！约 1 分钟后公网更新')
+      } catch (err) {
+        logBox.textContent += `\n❌ 失败：${err.message}`
+        toast('推送失败，请查看日志')
+      } finally {
+        btn.disabled = false
+        btn.textContent = '确认推送上线'
+      }
+    })
+
+    loadAll().catch((err) => toast(err.message))
+  </script>
+</body>
+</html>
