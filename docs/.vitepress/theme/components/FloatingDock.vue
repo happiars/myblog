@@ -25,7 +25,7 @@ interface AmbientTrack {
 const STORAGE_STYLE_KEY = 'happiars-blog-theme-style'
 const STORAGE_ALPHA_KEY = 'happiars-blog-glass-alpha'
 const STORAGE_WP_KEY = 'happiars-blog-wallpaper-v2'
-const DEFAULT_GLASS_ALPHA = 0.15
+const DEFAULT_GLASS_ALPHA = 0
 
 const TRACKS: AmbientTrack[] = [
   {
