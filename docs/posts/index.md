@@ -5,8 +5,8 @@ outline: false
 lastUpdated: false
 ---
 
-# 全部文章
-
-按发布时间倒序排列。在 `docs/posts/` 目录下新增 Markdown 文件后，这里会自动更新。
+<div class="glass-doc-card" style="padding: 1.35rem 1.75rem; margin-bottom: 1.25rem;">
+  <h1 style="margin: 0 !important; font-size: 1.55rem !important;">全部文章</h1>
+</div>
 
 <PostList />

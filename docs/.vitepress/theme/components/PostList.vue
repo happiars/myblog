@@ -121,6 +121,13 @@ function formatDay(dateStr: string): { monthDay: string; year: string } {
   align-items: flex-end;
   font-family: var(--vp-font-family-mono);
   line-height: 1.2;
+  padding: 0.32rem 0.5rem;
+  border-radius: 10px;
+  background: var(--journal-paper-bg);
+  border: 1px solid var(--journal-paper-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--journal-shadow);
 }
 
 .stamp-md {

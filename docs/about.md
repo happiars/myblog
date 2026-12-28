@@ -5,16 +5,18 @@ outline: false
 lastUpdated: false
 ---
 
+<div class="glass-doc-card">
+
 # 关于我
 
-你好！这里是 **happiars** 的个人手账博客。你可以在这里介绍一下自己、正在关注的方向，或者列出你的个人项目与联系方式。
+你好！这里是 **happiars** 的个人博客。你可以在这里介绍一下自己、正在关注的方向，或者列出你的个人项目与联系方式。
 
 ## 这个站点
 
 - **框架**：[VitePress](https://vitepress.dev/)
 - **托管**：GitHub Pages
-- **设计**：手账清新风，暖米白方格纸底纹，支持浅色 / 暗黑模式切换
-- **彩蛋**：左下角动态鲸鱼娘看板娘，点击旁边的 `✈` 按钮可以变身纸飞机随时随地开火！
+- **设计**：纯毛玻璃（Glassmorphism）风格，支持切换全屏壁纸与浅色 / 暗黑模式
+- **彩蛋**：左下角动态看板娘，点击旁边的 `✈` 按钮可以变身纸飞机随时随地开火（还支持 🔥 暴力模式清屏赏壁纸）！
 
 ## 致谢与素材署名
 
@@ -25,3 +27,5 @@ lastUpdated: false
 
 - GitHub：[@happiars](https://github.com/happiars)
 - Email：可以在这里写上你的邮箱
+
+</div>
