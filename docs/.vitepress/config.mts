@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress'
 
+const base = process.env.BASE_PATH || '/'
+
 export default defineConfig({
   lang: 'zh-CN',
   title: '我的博客',
@@ -8,7 +10,7 @@ export default defineConfig({
   // 如果部署到 https://<用户名>.github.io/，保持 '/' 即可；
   // 如果部署到项目子路径 https://<用户名>.github.io/<仓库名>/，
   // 请把下面改为 '/<仓库名>/'，或在 GitHub Actions 中设置 BASE_PATH 环境变量。
-  base: process.env.BASE_PATH || '/',
+  base,
 
   // 启用浅色 / 暗黑模式切换（默认跟随系统，也可手动切换）
   appearance: true,
@@ -20,7 +22,13 @@ export default defineConfig({
   lastUpdated: true,
 
   head: [
-    ['meta', { name: 'theme-color', content: '#faf7f2' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#6366f1' }],
+    [
+      'script',
+      {},
+      `(()=>{try{var s=localStorage.getItem('happiars-blog-theme-style');document.documentElement.setAttribute('data-theme-style',s==='glass'?'glass':'liquid');}catch(e){document.documentElement.setAttribute('data-theme-style','liquid');}})();`
+    ]
   ],
 
   themeConfig: {

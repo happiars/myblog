@@ -129,15 +129,41 @@ html.dark .wallpaper-veil {
   box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
 
+/* 隐藏中小屏原生实心黑条 VPLocalNav，改由右下角 Q 弹三条杠 ≡ 目录面板接管 */
+.VPLocalNav {
+  display: none !important;
+}
+
 /* 窄屏 / 移动端展开的导航菜单、侧边栏抽屉与下拉菜单：高不透明度毛玻璃底板，确保字迹清晰 */
 .VPNavScreen,
 .VPSidebar,
-.VPMenu,
-.VPLocalNav,
-.VPLocalNavOutlineDropdown .items {
+.VPMenu {
   background: var(--glass-drawer-bg) !important;
   backdrop-filter: blur(24px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(170%) !important;
+}
+
+/* 丝滑克制的玻璃阻尼进出场动画 */
+@keyframes glassPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glassPanelOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
 }
 
 .VPNavScreen {

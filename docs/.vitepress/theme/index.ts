@@ -7,6 +7,7 @@ import MomentsFeed from './components/MomentsFeed.vue'
 import ActivityHeatmap from './components/ActivityHeatmap.vue'
 import FriendsWall from './components/FriendsWall.vue'
 import './style.css'
+import './liquid-glass.css'
 
 export default {
   extends: DefaultTheme,

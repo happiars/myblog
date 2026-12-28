@@ -67,9 +67,7 @@ const VIOLENT_BLOCK_SELECTOR = [
   '.friend-card',
   '.exchange-card',
   '.comments-wrap',
-  '.wallpaper-ctrl',
-  '.music-dock',
-  '.corner-status',
+  '.floating-dock',
   '.timeline-rail',
   '.section-heading'
 ].join(',')
