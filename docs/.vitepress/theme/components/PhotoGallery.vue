@@ -20,8 +20,8 @@ interface DayGroup {
 
 const MODE_STORAGE_KEY = 'happiars-gallery-view-mode'
 
-// 视图模式：'grid' 普通网格 | 'wallet' 翻钱包卡包抽屉模式
-const viewMode = ref<'grid' | 'wallet'>('grid')
+// 视图模式：默认 'wallet' 翻钱包卡包抽屉作为主打亮点，可随时切换 'grid' 网格视图
+const viewMode = ref<'grid' | 'wallet'>('wallet')
 const openWalletDay = ref<string | null>(null)
 // 记录每个日期卡包当前选中的照片索引（-1 表示已展开处于“选图待选态”，不默认放大第 1 张）
 const activeCardByDay = ref<Record<string, number>>({})
