@@ -8,12 +8,12 @@ html[data-theme-style='liquid'] {
   --liquid-backdrop: blur(14px) saturate(210%) brightness(1.06);
   --liquid-refract-backdrop: url(#liquid-glass-refract) blur(12px) saturate(210%) brightness(1.06);
 
-  /* 浅色液态玻璃：极度清透水感 + 高光镜面边缘 */
+  /* 浅色液态玻璃：极度清透水感 + 支持 --glass-alpha 实时调节透明度 */
   --journal-paper-bg: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.66) 0%,
-    rgba(255, 255, 255, 0.46) 52%,
-    rgba(240, 248, 255, 0.58) 100%
+    rgba(255, 255, 255, var(--glass-alpha)) 0%,
+    rgba(255, 255, 255, calc(var(--glass-alpha) * 0.72)) 52%,
+    rgba(240, 248, 255, calc(var(--glass-alpha) * 0.88)) 100%
   );
   --journal-paper-border: rgba(255, 255, 255, 0.72);
   --journal-paper-hover-border: rgba(255, 255, 255, 0.95);
@@ -41,12 +41,12 @@ html.dark[data-theme-style='liquid'] {
   --liquid-backdrop: blur(16px) saturate(190%) brightness(1.04);
   --liquid-refract-backdrop: url(#liquid-glass-refract) blur(14px) saturate(190%) brightness(1.04);
 
-  /* 暗黑液态玻璃：深海水晶折射质感 + 顶部柔和银蓝镜面反光 */
+  /* 暗黑液态玻璃：深海水晶折射质感 + 支持 --glass-alpha 实时调节透明度 */
   --journal-paper-bg: linear-gradient(
     135deg,
-    rgba(24, 34, 58, 0.62) 0%,
-    rgba(15, 23, 42, 0.52) 55%,
-    rgba(30, 41, 68, 0.58) 100%
+    rgba(24, 34, 58, var(--glass-alpha)) 0%,
+    rgba(15, 23, 42, calc(var(--glass-alpha) * 0.82)) 55%,
+    rgba(30, 41, 68, calc(var(--glass-alpha) * 0.92)) 100%
   );
   --journal-paper-border: rgba(255, 255, 255, 0.22);
   --journal-paper-hover-border: rgba(186, 230, 253, 0.55);
@@ -166,10 +166,16 @@ html[data-theme-style='liquid'] .tool-btn {
 html[data-theme-style='liquid'] .status-pill,
 html[data-theme-style='liquid'] .summon-pill,
 html[data-theme-style='liquid'] .dock-panel,
+html[data-theme-style='liquid'] .VPNavScreen,
 html[data-theme-style='liquid'] .todo-popover,
 html[data-theme-style='liquid'] .speech-bubble {
   background: var(--journal-paper-bg) !important;
   backdrop-filter: var(--liquid-backdrop) !important;
   -webkit-backdrop-filter: var(--liquid-backdrop) !important;
   box-shadow: var(--journal-hover-shadow) !important;
+}
+
+html[data-theme-style='liquid'] .VPNavScreen {
+  border-radius: 24px !important;
+  border: 1px solid var(--journal-paper-border) !important;
 }

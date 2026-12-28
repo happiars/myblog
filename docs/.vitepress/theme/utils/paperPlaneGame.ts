@@ -1,6 +1,6 @@
 /**
  * 纸飞机网页射击小游戏（Paper Plane Blaster）
- * 灵感源自经典网页 Asteroids / Kick Ass 彩蛋，零外部依赖、全原生 Canvas 渲染
+ * 支持桌面键鼠（WASD/方向键 + 空格/左键）、手机端虚拟轮盘 + 独立开火键、以及「🔥 暴力模式」
  * 退出时 100% 恢复所有被击碎的 DOM 元素
  */
 
@@ -50,7 +50,6 @@ const TARGET_TAGS = new Set([
   'IMG', 'BUTTON', 'BLOCKQUOTE', 'PRE', 'TIME', 'STRONG', 'EM'
 ])
 
-// 暴力模式下可一发整块轰碎的卡片/导航/浮窗容器
 const VIOLENT_BLOCK_SELECTOR = [
   '.VPNavBar',
   '.VPFooter',
@@ -72,22 +71,34 @@ const VIOLENT_BLOCK_SELECTOR = [
   '.section-heading'
 ].join(',')
 
-const PARTICLE_COLORS = ['#d98245', '#e8b47c', '#88b38d', '#e09a92', '#fffdf8', '#b86832']
+const PARTICLE_COLORS = ['#d98245', '#e8b47c', '#88b38d', '#e09a92', '#fffdf8', '#4f6ef7']
 
 export class PaperPlaneGame {
   private canvas: HTMLCanvasElement
   private ctx: CanvasRenderingContext2D
+  private hudWrap: HTMLDivElement
   private hud: HTMLDivElement
+  private menuPanel: HTMLDivElement
   private scoreEl: HTMLSpanElement
   private countEl: HTMLSpanElement
-  private violentBtn: HTMLButtonElement
-  private violentMode = false
+  private violentBtnDesktop: HTMLButtonElement
+  private violentBtnMenu: HTMLButtonElement
+  private tipsDesktopEl: HTMLSpanElement
+  private menuToggleBtn: HTMLButtonElement
+
+  // 手机/小屏独立操控台（左下角轮盘 + 右下角开火键）
+  private mobileControls: HTMLDivElement
+  private joystickBase: HTMLDivElement
+  private joystickKnob: HTMLDivElement
+  private fireBtn: HTMLButtonElement
 
   private rafId = 0
   private running = false
   private score = 0
   private destroyedCount = 0
   private destroyedList: DestroyedRecord[] = []
+  private violentMode = false
+  private menuOpen = false
 
   // 纸飞机状态
   private plane = {
@@ -97,6 +108,16 @@ export class PaperPlaneGame {
     vy: 0,
     angle: -Math.PI / 4
   }
+
+  // 虚拟轮盘向量（-1 ~ 1）
+  private joy = {
+    active: false,
+    pointerId: -1,
+    dx: 0,
+    dy: 0,
+    strength: 0
+  }
+  private touchFiring = false
 
   private keys = new Set<string>()
   private mousePos: { x: number; y: number } | null = null
@@ -111,10 +132,10 @@ export class PaperPlaneGame {
 
   constructor(options: PaperPlaneGameOptions = {}) {
     this.onExitCallback = options.onExit
-    this.plane.x = options.startX ?? Math.min(180, window.innerWidth * 0.25)
-    this.plane.y = options.startY ?? window.innerHeight - 160
+    this.plane.x = options.startX ?? Math.min(180, window.innerWidth * 0.3)
+    this.plane.y = options.startY ?? Math.min(window.innerHeight - 180, window.innerHeight * 0.6)
 
-    // 创建全屏透明游戏画布
+    // 1. 全屏透明游戏画布
     this.canvas = document.createElement('canvas')
     this.canvas.setAttribute('data-paper-plane-game', 'true')
     Object.assign(this.canvas.style, {
@@ -127,79 +148,323 @@ export class PaperPlaneGame {
     })
     this.ctx = this.canvas.getContext('2d')!
 
-    // 创建顶部极简手账风游戏 HUD
-    this.hud = document.createElement('div')
-    this.hud.setAttribute('data-paper-plane-game', 'true')
-    Object.assign(this.hud.style, {
+    // 2. 顶部响应式 HUD 容器
+    this.hudWrap = document.createElement('div')
+    this.hudWrap.setAttribute('data-paper-plane-game', 'true')
+    Object.assign(this.hudWrap.style, {
       position: 'fixed',
-      top: '16px',
+      top: '14px',
       left: '50%',
       transform: 'translateX(-50%)',
       zIndex: '99995',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
-      gap: '14px',
-      padding: '8px 16px',
-      borderRadius: '999px',
-      background: 'rgba(255, 253, 248, 0.94)',
-      color: '#2b241d',
-      border: '1px solid #e3d9ca',
-      boxShadow: '0 8px 24px rgba(58, 42, 24, 0.14)',
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', sans-serif",
-      fontSize: '13px',
-      backdropFilter: 'blur(8px)',
+      gap: '8px',
+      maxWidth: 'calc(100vw - 20px)',
       userSelect: 'none'
     })
 
+    this.hud = document.createElement('div')
+    this.hud.className = 'glass-panel'
+    Object.assign(this.hud.style, {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '10px',
+      padding: '7px 14px',
+      borderRadius: '999px',
+      background: 'var(--journal-paper-bg)',
+      color: 'var(--vp-c-text-1)',
+      border: '1px solid var(--journal-paper-border)',
+      boxShadow: 'var(--journal-hover-shadow)',
+      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', sans-serif",
+      fontSize: '13px',
+      backdropFilter: 'var(--glass-blur)',
+      webkitBackdropFilter: 'var(--glass-blur)',
+      whiteSpace: 'nowrap'
+    })
+
     this.hud.innerHTML = `
-      <span style="font-weight:700;color:#b86832;">✈ 纸飞机出击</span>
-      <span>得分 <strong data-score>0</strong></span>
-      <span>击碎 <strong data-count>0</strong></span>
-      <span style="opacity:0.7;font-size:12px;">WASD/方向键飞行 · 空格/左键开火 · ESC 复原</span>
-      <button type="button" data-violent style="
-        border:1px solid #d97706;
-        background:transparent;
-        color:#b45309;
-        padding:4px 10px;
+      <span style="font-weight:700;color:var(--vp-c-brand-1);white-space:nowrap;">✈</span>
+      <span style="white-space:nowrap;">得分 <strong data-score>0</strong></span>
+      <span style="white-space:nowrap;">击碎 <strong data-count>0</strong></span>
+      <span data-tips-desktop style="color:var(--vp-c-text-2);font-size:12px;white-space:nowrap;">WASD/方向键飞行 · 空格/左键开火 · ESC 复原</span>
+      <button type="button" data-violent-desktop style="
+        border:1px solid var(--journal-paper-border);
+        background:var(--vp-c-bg-soft);
+        color:var(--vp-c-text-1);
+        padding:3px 10px;
         border-radius:999px;
         font-size:12px;
         font-weight:600;
         cursor:pointer;
-        transition:all 0.15s ease;
+        white-space:nowrap;
       ">💥 暴力模式：关</button>
+      <button type="button" data-menu-toggle style="
+        display:none;
+        border:1px solid var(--journal-paper-border);
+        background:var(--vp-c-bg-soft);
+        color:var(--vp-c-text-1);
+        padding:3px 9px;
+        border-radius:999px;
+        font-size:12px;
+        font-weight:600;
+        cursor:pointer;
+        white-space:nowrap;
+      ">⚙ 选项</button>
       <button type="button" data-exit style="
         border:none;
-        background:#b86832;
-        color:#fffdf8;
+        background:var(--vp-c-brand-1);
+        color:#fff;
         padding:4px 11px;
         border-radius:999px;
         font-size:12px;
         font-weight:600;
         cursor:pointer;
-      ">复原并退出</button>
+        white-space:nowrap;
+      ">退出</button>
     `
+
+    // 小屏折叠下拉面板（收纳暴力模式 + 操控提示，自动跟随全站毛玻璃/液态玻璃主题）
+    this.menuPanel = document.createElement('div')
+    this.menuPanel.className = 'glass-panel'
+    Object.assign(this.menuPanel.style, {
+      display: 'none',
+      width: '248px',
+      padding: '12px 14px',
+      borderRadius: '18px',
+      background: 'var(--journal-paper-bg)',
+      color: 'var(--vp-c-text-1)',
+      border: '1px solid var(--journal-paper-border)',
+      boxShadow: 'var(--journal-hover-shadow)',
+      backdropFilter: 'var(--glass-blur)',
+      webkitBackdropFilter: 'var(--glass-blur)',
+      fontSize: '12.5px',
+      lineHeight: '1.6'
+    })
+    this.menuPanel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <strong>游戏模式</strong>
+        <button type="button" data-violent-menu style="
+          border:1px solid var(--journal-paper-border);
+          background:var(--vp-c-bg-soft);
+          color:var(--vp-c-text-1);
+          padding:3px 10px;
+          border-radius:999px;
+          font-size:12px;
+          font-weight:600;
+          cursor:pointer;
+        ">💥 暴力模式：关</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--vp-c-text-2);border-top:1px dashed var(--vp-c-divider);padding-top:8px;">
+        <div>• 手机：左下角轮盘控制方向，右下角开火</div>
+        <div>• 电脑：WASD / 方向键飞行，空格开火，ESC 复原</div>
+      </div>
+    `
+
+    this.hudWrap.appendChild(this.hud)
+    this.hudWrap.appendChild(this.menuPanel)
 
     this.scoreEl = this.hud.querySelector('[data-score]')!
     this.countEl = this.hud.querySelector('[data-count]')!
-    this.violentBtn = this.hud.querySelector('[data-violent]')!
-    this.violentBtn.addEventListener('click', () => this.toggleViolentMode())
+    this.tipsDesktopEl = this.hud.querySelector('[data-tips-desktop]')!
+    this.violentBtnDesktop = this.hud.querySelector('[data-violent-desktop]')!
+    this.menuToggleBtn = this.hud.querySelector('[data-menu-toggle]')!
+    this.violentBtnMenu = this.menuPanel.querySelector('[data-violent-menu]')!
+
+    this.violentBtnDesktop.addEventListener('click', () => this.toggleViolentMode())
+    this.violentBtnMenu.addEventListener('click', () => this.toggleViolentMode())
+    this.menuToggleBtn.addEventListener('click', () => this.toggleMenu())
     this.hud.querySelector('[data-exit]')!.addEventListener('click', () => this.stop())
+
+    // 3. 手机/小屏独立操控台（左下角轮盘 + 右下角开火键）
+    this.mobileControls = document.createElement('div')
+    this.mobileControls.setAttribute('data-paper-plane-game', 'true')
+    Object.assign(this.mobileControls.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '99994',
+      pointerEvents: 'none',
+      display: 'none',
+      userSelect: 'none'
+    })
+
+    // 左下角虚拟轮盘（跟随主题毛玻璃材质）
+    this.joystickBase = document.createElement('div')
+    this.joystickBase.className = 'glass-panel'
+    Object.assign(this.joystickBase.style, {
+      position: 'fixed',
+      left: '24px',
+      bottom: '28px',
+      width: '112px',
+      height: '112px',
+      borderRadius: '999px',
+      background: 'var(--journal-paper-bg)',
+      border: '1px solid var(--journal-paper-border)',
+      boxShadow: 'var(--journal-hover-shadow)',
+      backdropFilter: 'var(--glass-blur)',
+      webkitBackdropFilter: 'var(--glass-blur)',
+      pointerEvents: 'auto',
+      touchAction: 'none',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center'
+    })
+
+    this.joystickKnob = document.createElement('div')
+    Object.assign(this.joystickKnob.style, {
+      width: '46px',
+      height: '46px',
+      borderRadius: '999px',
+      background: 'rgba(79, 110, 247, 0.85)',
+      border: '2px solid rgba(255, 255, 255, 0.88)',
+      boxShadow: '0 4px 12px rgba(79, 110, 247, 0.45)',
+      transform: 'translate(0px, 0px)',
+      pointerEvents: 'none'
+    })
+    this.joystickBase.appendChild(this.joystickKnob)
+
+    // 右下角独立开火键
+    this.fireBtn = document.createElement('button')
+    this.fireBtn.type = 'button'
+    this.fireBtn.textContent = '开火'
+    Object.assign(this.fireBtn.style, {
+      position: 'fixed',
+      right: '26px',
+      bottom: '42px',
+      width: '76px',
+      height: '76px',
+      borderRadius: '999px',
+      border: '2px solid rgba(255, 255, 255, 0.82)',
+      background: 'linear-gradient(135deg, #4f6ef7, #7c3aed)',
+      color: '#fff',
+      fontSize: '15px',
+      fontWeight: '700',
+      boxShadow: '0 10px 26px rgba(79, 110, 247, 0.42)',
+      backdropFilter: 'blur(10px)',
+      pointerEvents: 'auto',
+      touchAction: 'none',
+      cursor: 'pointer'
+    })
+
+    this.mobileControls.appendChild(this.joystickBase)
+    this.mobileControls.appendChild(this.fireBtn)
+
+    this.bindTouchControls()
+  }
+
+  private bindTouchControls(): void {
+    const maxRadius = 36
+
+    const updateStick = (clientX: number, clientY: number) => {
+      const rect = this.joystickBase.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2
+      const cy = rect.top + rect.height / 2
+      let dx = clientX - cx
+      let dy = clientY - cy
+      const dist = Math.hypot(dx, dy)
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius
+        dy = (dy / dist) * maxRadius
+      }
+      this.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`
+      this.joy.dx = dx / maxRadius
+      this.joy.dy = dy / maxRadius
+      this.joy.strength = Math.min(1, dist / maxRadius)
+    }
+
+    this.joystickBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      this.joy.active = true
+      this.joy.pointerId = e.pointerId
+      this.joystickBase.setPointerCapture(e.pointerId)
+      updateStick(e.clientX, e.clientY)
+    })
+
+    this.joystickBase.addEventListener('pointermove', (e) => {
+      if (!this.joy.active || e.pointerId !== this.joy.pointerId) return
+      e.preventDefault()
+      updateStick(e.clientX, e.clientY)
+    })
+
+    const resetStick = (e: PointerEvent) => {
+      if (!this.joy.active || e.pointerId !== this.joy.pointerId) return
+      this.joy.active = false
+      this.joy.pointerId = -1
+      this.joy.dx = 0
+      this.joy.dy = 0
+      this.joy.strength = 0
+      this.joystickKnob.style.transform = 'translate(0px, 0px)'
+    }
+
+    this.joystickBase.addEventListener('pointerup', resetStick)
+    this.joystickBase.addEventListener('pointercancel', resetStick)
+
+    // 独立开火键（支持按住连发）
+    this.fireBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      this.touchFiring = true
+      this.fireBtn.style.transform = 'scale(0.92)'
+      this.fireBtn.setPointerCapture(e.pointerId)
+      this.fireBullet()
+    })
+
+    const stopFire = () => {
+      this.touchFiring = false
+      this.fireBtn.style.transform = 'scale(1)'
+    }
+    this.fireBtn.addEventListener('pointerup', stopFire)
+    this.fireBtn.addEventListener('pointercancel', stopFire)
+  }
+
+  private updateResponsiveLayout = (): void => {
+    const isNarrow = window.innerWidth <= 820
+    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+
+    // 窄屏时把操控提示和暴力模式折叠进 ⚙ 选项按钮
+    this.tipsDesktopEl.style.display = isNarrow ? 'none' : 'inline'
+    this.violentBtnDesktop.style.display = isNarrow ? 'none' : 'inline-block'
+    this.menuToggleBtn.style.display = isNarrow ? 'inline-block' : 'none'
+    if (!isNarrow) {
+      this.menuOpen = false
+      this.menuPanel.style.display = 'none'
+    }
+
+    // 手机 / 窄屏自动显示虚拟轮盘 + 独立开火键
+    this.mobileControls.style.display = isNarrow || isTouch ? 'block' : 'none'
+  }
+
+  private toggleMenu(): void {
+    this.menuOpen = !this.menuOpen
+    this.menuPanel.style.display = this.menuOpen ? 'block' : 'none'
   }
 
   private toggleViolentMode(): void {
     this.violentMode = !this.violentMode
+    const applyStyle = (btn: HTMLButtonElement) => {
+      if (this.violentMode) {
+        btn.textContent = '🔥 暴力模式：开'
+        btn.style.background = '#dc2626'
+        btn.style.borderColor = '#dc2626'
+        btn.style.color = '#fff'
+      } else {
+        btn.textContent = '💥 暴力模式：关'
+        btn.style.background = 'var(--vp-c-bg-soft)'
+        btn.style.borderColor = 'var(--journal-paper-border)'
+        btn.style.color = 'var(--vp-c-text-1)'
+      }
+    }
+    applyStyle(this.violentBtnDesktop)
+    applyStyle(this.violentBtnMenu)
+
     if (this.violentMode) {
-      this.violentBtn.textContent = '🔥 暴力模式：开'
-      this.violentBtn.style.background = '#dc2626'
-      this.violentBtn.style.borderColor = '#dc2626'
-      this.violentBtn.style.color = '#fff'
+      this.fireBtn.style.background = 'linear-gradient(135deg, #ef4444, #f97316)'
+      this.fireBtn.textContent = '🔥 导弹'
       this.floats.push({ x: this.plane.x, y: this.plane.y - 24, text: '🔥 暴力导弹已装填!', alpha: 1, vy: -1 })
       this.playTone(440, 0.14, 'sawtooth', 0.05)
     } else {
-      this.violentBtn.textContent = '💥 暴力模式：关'
-      this.violentBtn.style.background = 'transparent'
-      this.violentBtn.style.borderColor = '#d97706'
-      this.violentBtn.style.color = '#b45309'
+      this.fireBtn.style.background = 'linear-gradient(135deg, #4f6ef7, #7c3aed)'
+      this.fireBtn.textContent = '开火'
     }
   }
 
@@ -208,13 +473,15 @@ export class PaperPlaneGame {
     this.running = true
 
     document.body.appendChild(this.canvas)
-    document.body.appendChild(this.hud)
+    document.body.appendChild(this.hudWrap)
+    document.body.appendChild(this.mobileControls)
     this.resize()
+    this.updateResponsiveLayout()
 
-    // 起飞特效
     this.spawnBurst(this.plane.x, this.plane.y, 18)
 
     window.addEventListener('resize', this.resize)
+    window.addEventListener('resize', this.updateResponsiveLayout)
     window.addEventListener('keydown', this.onKeyDown, { passive: false })
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('mousemove', this.onMouseMove)
@@ -230,13 +497,13 @@ export class PaperPlaneGame {
     cancelAnimationFrame(this.rafId)
 
     window.removeEventListener('resize', this.resize)
+    window.removeEventListener('resize', this.updateResponsiveLayout)
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
     window.removeEventListener('mousemove', this.onMouseMove)
     window.removeEventListener('mousedown', this.onMouseDown)
     window.removeEventListener('mouseup', this.onMouseUp)
 
-    // 100% 恢复所有被击碎的页面元素
     for (const rec of this.destroyedList) {
       rec.el.style.visibility = rec.prevVisibility
       rec.el.style.pointerEvents = rec.prevPointerEvents
@@ -244,7 +511,8 @@ export class PaperPlaneGame {
     this.destroyedList = []
 
     this.canvas.remove()
-    this.hud.remove()
+    this.hudWrap.remove()
+    this.mobileControls.remove()
     if (this.audioCtx) {
       this.audioCtx.close().catch(() => {})
       this.audioCtx = null
@@ -290,6 +558,8 @@ export class PaperPlaneGame {
     if (e.button !== 0) return
     const target = e.target as HTMLElement | null
     if (target?.closest('[data-paper-plane-game="true"]')) return
+    // 小屏显示虚拟轮盘时，避免点空白处误触鼠标开火
+    if (this.mobileControls.style.display === 'block') return
     this.mouseDown = true
     this.mousePos = { x: e.clientX, y: e.clientY }
   }
@@ -375,7 +645,6 @@ export class PaperPlaneGame {
     let candidate: HTMLElement | null = null
 
     if (violent) {
-      // 暴力模式：一发直接锁定整块毛玻璃卡片/导航栏/浮窗/页脚轰碎！
       candidate = el.closest(VIOLENT_BLOCK_SELECTOR) as HTMLElement | null
       if (!candidate) {
         let cur: HTMLElement | null = el
@@ -389,7 +658,6 @@ export class PaperPlaneGame {
         }
       }
     } else {
-      // 普通模式：精准击碎文字、标题、标签、按钮等小元素
       let cur: HTMLElement | null = el
       while (cur && cur !== document.body) {
         const rect = cur.getBoundingClientRect()
@@ -407,7 +675,6 @@ export class PaperPlaneGame {
       return false
     }
 
-    // 记录并隐藏元素（退出时完整复原）
     this.destroyedList.push({
       el: candidate,
       prevVisibility: candidate.style.visibility,
@@ -439,40 +706,56 @@ export class PaperPlaneGame {
     const up = this.keys.has('arrowup') || this.keys.has('w')
     const down = this.keys.has('arrowdown') || this.keys.has('s')
 
-    if (left) this.plane.angle -= turnSpeed
-    if (right) this.plane.angle += turnSpeed
+    let thrusting = false
 
-    // 如果用鼠标左键开火且没按方向键，平滑朝向鼠标
-    if (this.mouseDown && this.mousePos && !left && !right) {
-      const targetAngle = Math.atan2(this.mousePos.y - this.plane.y, this.mousePos.x - this.plane.x)
+    // 虚拟轮盘 360° 操控
+    if (this.joy.active && this.joy.strength > 0.12) {
+      const targetAngle = Math.atan2(this.joy.dy, this.joy.dx)
       let diff = targetAngle - this.plane.angle
       while (diff > Math.PI) diff -= Math.PI * 2
       while (diff < -Math.PI) diff += Math.PI * 2
-      this.plane.angle += diff * 0.18
+      this.plane.angle += diff * 0.22
+
+      const force = accel * (0.45 + this.joy.strength * 0.75)
+      this.plane.vx += Math.cos(this.plane.angle) * force
+      this.plane.vy += Math.sin(this.plane.angle) * force
+      thrusting = true
+    } else {
+      if (left) this.plane.angle -= turnSpeed
+      if (right) this.plane.angle += turnSpeed
+
+      if (this.mouseDown && this.mousePos && !left && !right) {
+        const targetAngle = Math.atan2(this.mousePos.y - this.plane.y, this.mousePos.x - this.plane.x)
+        let diff = targetAngle - this.plane.angle
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        this.plane.angle += diff * 0.18
+      }
+
+      if (up) {
+        this.plane.vx += Math.cos(this.plane.angle) * accel
+        this.plane.vy += Math.sin(this.plane.angle) * accel
+        thrusting = true
+      } else if (down) {
+        this.plane.vx *= 0.9
+        this.plane.vy *= 0.9
+      }
     }
 
-    if (up) {
-      this.plane.vx += Math.cos(this.plane.angle) * accel
-      this.plane.vy += Math.sin(this.plane.angle) * accel
-      // 尾部推进微光粒子
-      if (Math.random() < 0.65) {
-        const tailX = this.plane.x - Math.cos(this.plane.angle) * 14
-        const tailY = this.plane.y - Math.sin(this.plane.angle) * 14
-        this.particles.push({
-          x: tailX,
-          y: tailY,
-          vx: -Math.cos(this.plane.angle) * (1.2 + Math.random()) + (Math.random() - 0.5) * 0.8,
-          vy: -Math.sin(this.plane.angle) * (1.2 + Math.random()) + (Math.random() - 0.5) * 0.8,
-          size: 2.5 + Math.random() * 2,
-          color: '#e8b47c',
-          alpha: 0.85,
-          rot: 0,
-          vrot: 0.1
-        })
-      }
-    } else if (down) {
-      this.plane.vx *= 0.9
-      this.plane.vy *= 0.9
+    if (thrusting && Math.random() < 0.65) {
+      const tailX = this.plane.x - Math.cos(this.plane.angle) * 14
+      const tailY = this.plane.y - Math.sin(this.plane.angle) * 14
+      this.particles.push({
+        x: tailX,
+        y: tailY,
+        vx: -Math.cos(this.plane.angle) * (1.2 + Math.random()) + (Math.random() - 0.5) * 0.8,
+        vy: -Math.sin(this.plane.angle) * (1.2 + Math.random()) + (Math.random() - 0.5) * 0.8,
+        size: 2.5 + Math.random() * 2,
+        color: '#93c5fd',
+        alpha: 0.85,
+        rot: 0,
+        vrot: 0.1
+      })
     }
 
     this.plane.vx *= friction
@@ -487,7 +770,6 @@ export class PaperPlaneGame {
     this.plane.x += this.plane.vx
     this.plane.y += this.plane.vy
 
-    // 屏幕边缘无缝穿越
     const w = window.innerWidth
     const h = window.innerHeight
     if (this.plane.x < -20) this.plane.x = w + 20
@@ -495,12 +777,10 @@ export class PaperPlaneGame {
     if (this.plane.y < -20) this.plane.y = h + 20
     if (this.plane.y > h + 20) this.plane.y = -20
 
-    // 开火
-    if (this.keys.has('space') || this.mouseDown) {
+    if (this.keys.has('space') || this.mouseDown || this.touchFiring) {
       this.fireBullet()
     }
 
-    // 更新子弹与碰撞
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i]
       b.x += b.vx
@@ -515,7 +795,6 @@ export class PaperPlaneGame {
       }
     }
 
-    // 更新纸屑粒子
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
       p.x += p.vx
@@ -524,19 +803,14 @@ export class PaperPlaneGame {
       p.vy *= 0.95
       p.rot += p.vrot
       p.alpha -= 0.025
-      if (p.alpha <= 0) {
-        this.particles.splice(i, 1)
-      }
+      if (p.alpha <= 0) this.particles.splice(i, 1)
     }
 
-    // 更新飘浮得分
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i]
       f.y += f.vy
       f.alpha -= 0.022
-      if (f.alpha <= 0) {
-        this.floats.splice(i, 1)
-      }
+      if (f.alpha <= 0) this.floats.splice(i, 1)
     }
   }
 
@@ -544,7 +818,6 @@ export class PaperPlaneGame {
     const ctx = this.ctx
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
 
-    // 绘制纸屑粒子
     for (const p of this.particles) {
       ctx.save()
       ctx.globalAlpha = Math.max(0, p.alpha)
@@ -555,7 +828,6 @@ export class PaperPlaneGame {
       ctx.restore()
     }
 
-    // 绘制星光炮弹 / 暴力模式加大号导弹
     for (const b of this.bullets) {
       ctx.save()
       if (b.violent) {
@@ -564,12 +836,10 @@ export class PaperPlaneGame {
         ctx.rotate(angle)
         ctx.shadowColor = '#ef4444'
         ctx.shadowBlur = 16
-        // 炽热尾焰
         ctx.fillStyle = '#f97316'
         ctx.beginPath()
         ctx.ellipse(-10, 0, 10, 4.5, 0, 0, Math.PI * 2)
         ctx.fill()
-        // 加大号导弹弹体
         ctx.fillStyle = '#dc2626'
         ctx.beginPath()
         ctx.moveTo(14, 0)
@@ -578,14 +848,13 @@ export class PaperPlaneGame {
         ctx.lineTo(-6, 6)
         ctx.closePath()
         ctx.fill()
-        // 高亮弹芯
         ctx.fillStyle = '#fef08a'
         ctx.beginPath()
         ctx.arc(3, 0, 2.8, 0, Math.PI * 2)
         ctx.fill()
       } else {
-        ctx.fillStyle = '#b86832'
-        ctx.shadowColor = '#e8a86b'
+        ctx.fillStyle = '#4f6ef7'
+        ctx.shadowColor = '#93c5fd'
         ctx.shadowBlur = 8
         ctx.beginPath()
         ctx.arc(b.x, b.y, 4, 0, Math.PI * 2)
@@ -598,17 +867,15 @@ export class PaperPlaneGame {
       ctx.restore()
     }
 
-    // 绘制手账折纸飞机
     ctx.save()
     ctx.translate(this.plane.x, this.plane.y)
     ctx.rotate(this.plane.angle)
-    ctx.shadowColor = 'rgba(58, 42, 24, 0.25)'
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)'
     ctx.shadowBlur = 10
     ctx.shadowOffsetY = 4
 
-    // 外机翼（暖米白纸感）
-    ctx.fillStyle = '#fffdf8'
-    ctx.strokeStyle = '#b86832'
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#4f6ef7'
     ctx.lineWidth = 1.8
     ctx.beginPath()
     ctx.moveTo(22, 0)
@@ -619,8 +886,7 @@ export class PaperPlaneGame {
     ctx.fill()
     ctx.stroke()
 
-    // 纸飞机中央折痕阴影
-    ctx.fillStyle = '#f2e2ce'
+    ctx.fillStyle = '#dbeafe'
     ctx.beginPath()
     ctx.moveTo(22, 0)
     ctx.lineTo(-10, 0)
@@ -628,7 +894,7 @@ export class PaperPlaneGame {
     ctx.closePath()
     ctx.fill()
 
-    ctx.strokeStyle = '#b86832'
+    ctx.strokeStyle = '#4f6ef7'
     ctx.lineWidth = 1.2
     ctx.beginPath()
     ctx.moveTo(22, 0)
@@ -636,12 +902,11 @@ export class PaperPlaneGame {
     ctx.stroke()
     ctx.restore()
 
-    // 绘制飘浮得分
     for (const f of this.floats) {
       ctx.save()
       ctx.globalAlpha = Math.max(0, f.alpha)
       ctx.font = '700 14px ui-monospace, Menlo, monospace'
-      ctx.fillStyle = '#b86832'
+      ctx.fillStyle = '#4f6ef7'
       ctx.fillText(f.text, f.x, f.y)
       ctx.restore()
     }

@@ -29,10 +29,11 @@
   --vp-c-brand-3: #2f46bc;
   --vp-c-brand-soft: rgba(79, 110, 247, 0.14);
 
-  /* 统一毛玻璃卡片变量（兼顾通透感与文字高对比度） */
+  /* 统一毛玻璃卡片变量（支持 --glass-alpha 实时调节透明度） */
+  --glass-alpha: 0.72;
   --glass-blur: blur(20px) saturate(165%);
   --glass-drawer-bg: rgba(255, 255, 255, 0.92);
-  --journal-paper-bg: rgba(255, 255, 255, 0.76);
+  --journal-paper-bg: rgba(255, 255, 255, var(--glass-alpha));
   --journal-paper-border: rgba(255, 255, 255, 0.82);
   --journal-paper-hover-border: rgba(79, 110, 247, 0.45);
   --journal-shadow: 0 8px 30px rgba(31, 41, 80, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -65,7 +66,7 @@
 
   --glass-blur: blur(22px) saturate(155%);
   --glass-drawer-bg: rgba(15, 23, 42, 0.92);
-  --journal-paper-bg: rgba(15, 23, 42, 0.72);
+  --journal-paper-bg: rgba(15, 23, 42, var(--glass-alpha));
   --journal-paper-border: rgba(255, 255, 255, 0.15);
   --journal-paper-hover-border: rgba(125, 162, 255, 0.45);
   --journal-shadow: 0 10px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -134,8 +135,40 @@ html.dark .wallpaper-veil {
   display: none !important;
 }
 
-/* 窄屏 / 移动端展开的导航菜单、侧边栏抽屉与下拉菜单：高不透明度毛玻璃底板，确保字迹清晰 */
-.VPNavScreen,
+/* 窄屏 / 移动端导航折叠页：改造为与右下角弹窗一致的右上角悬浮玻璃卡片 */
+.VPNavScreen {
+  top: calc(var(--vp-nav-height) + 10px) !important;
+  right: 14px !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: min(268px, calc(100vw - 28px)) !important;
+  max-height: calc(100vh - var(--vp-nav-height) - 28px) !important;
+  padding: 0 18px !important;
+  border-radius: 22px !important;
+  background: var(--journal-paper-bg) !important;
+  border: 1px solid var(--journal-paper-border) !important;
+  box-shadow: var(--journal-hover-shadow) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+
+.VPNavScreen .container {
+  padding: 14px 0 16px !important;
+  max-width: 100% !important;
+}
+
+.VPNavScreen .VPNavScreenAppearance {
+  margin-top: 12px !important;
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  background: var(--vp-c-bg-soft) !important;
+  border: 1px solid var(--journal-paper-border) !important;
+}
+
+.VPNavScreen .VPNavScreenSocialLinks {
+  margin-top: 10px !important;
+}
+
 .VPSidebar,
 .VPMenu {
   background: var(--glass-drawer-bg) !important;

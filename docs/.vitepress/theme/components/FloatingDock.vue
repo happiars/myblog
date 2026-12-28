@@ -23,7 +23,9 @@ interface AmbientTrack {
 }
 
 const STORAGE_STYLE_KEY = 'happiars-blog-theme-style'
+const STORAGE_ALPHA_KEY = 'happiars-blog-glass-alpha'
 const STORAGE_WP_KEY = 'happiars-blog-wallpaper-v2'
+const DEFAULT_GLASS_ALPHA = 0.68
 
 const TRACKS: AmbientTrack[] = [
   {
@@ -88,8 +90,10 @@ const isCompact = computed(() => viewportWidth.value < 960)
 // 小于 1280px 时右侧原生大纲被隐藏，此时展示右下角「≡」Q 弹目录球
 const showTocTrigger = computed(() => viewportWidth.value < 1280 && headings.value.length > 0)
 
-// 1. 主题风格状态
+// 1. 主题风格与玻璃透明度状态
 const themeStyle = ref<ThemeStyle>('liquid')
+const glassAlpha = ref<number>(DEFAULT_GLASS_ALPHA)
+
 function applyThemeStyle(style: ThemeStyle, persist = true) {
   themeStyle.value = style
   if (typeof document !== 'undefined') {
@@ -98,6 +102,21 @@ function applyThemeStyle(style: ThemeStyle, persist = true) {
   if (persist) {
     try {
       localStorage.setItem(STORAGE_STYLE_KEY, style)
+    } catch {
+      // 忽略
+    }
+  }
+}
+
+function applyGlassAlpha(val: number, persist = true) {
+  const clamped = Math.min(0.95, Math.max(0.15, Number(val) || DEFAULT_GLASS_ALPHA))
+  glassAlpha.value = clamped
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.setProperty('--glass-alpha', String(clamped))
+  }
+  if (persist) {
+    try {
+      localStorage.setItem(STORAGE_ALPHA_KEY, String(clamped))
     } catch {
       // 忽略
     }
@@ -214,6 +233,17 @@ function switchTrack(delta: number) {
   if (isPlaying.value) startPlayback()
 }
 
+// 5. 手机端看板娘联动状态
+const companionVisible = ref(false)
+function toggleCompanionFromHub() {
+  window.dispatchEvent(new CustomEvent('blog-toggle-companion'))
+}
+function onCompanionState(e: Event) {
+  const detail = (e as CustomEvent<{ visible: boolean }>).detail
+  if (detail && typeof detail.visible === 'boolean') {
+    companionVisible.value = detail.visible
+  }
+}
 // 4. 文章目录（TOC）自动扫描与平滑跳转
 const headings = ref<HeadingItem[]>([])
 const activeHeadingId = ref('')
@@ -296,11 +326,16 @@ watch(
 onMounted(() => {
   viewportWidth.value = window.innerWidth
 
-  // 恢复主题风格
+  // 恢复主题风格与玻璃透明度
   let initialStyle: ThemeStyle = 'liquid'
+  let initialAlpha = DEFAULT_GLASS_ALPHA
   try {
     const saved = localStorage.getItem(STORAGE_STYLE_KEY)
     if (saved === 'glass' || saved === 'liquid') initialStyle = saved
+    const savedAlpha = Number(localStorage.getItem(STORAGE_ALPHA_KEY))
+    if (!Number.isNaN(savedAlpha) && savedAlpha >= 0.15 && savedAlpha <= 0.95) {
+      initialAlpha = savedAlpha
+    }
     const savedWp = localStorage.getItem(STORAGE_WP_KEY)
     const foundWp = wallpapers.findIndex((w) => w.id === savedWp)
     if (foundWp >= 0) wallpaperIdx.value = foundWp
@@ -308,10 +343,12 @@ onMounted(() => {
     // 忽略
   }
   applyThemeStyle(initialStyle, false)
+  applyGlassAlpha(initialAlpha, false)
 
   setTimeout(collectHeadings, 150)
   window.addEventListener('resize', onResize)
   window.addEventListener('scroll', updateActiveHeading, { passive: true })
+  window.addEventListener('blog-companion-state', onCompanionState)
   document.addEventListener('pointerdown', onOutsideClick)
 })
 
@@ -323,6 +360,7 @@ onBeforeUnmount(() => {
   }
   window.removeEventListener('resize', onResize)
   window.removeEventListener('scroll', updateActiveHeading)
+  window.removeEventListener('blog-companion-state', onCompanionState)
   document.removeEventListener('pointerdown', onOutsideClick)
 })
 </script>
@@ -405,6 +443,20 @@ onBeforeUnmount(() => {
               ❄ 经典毛玻璃
             </button>
           </div>
+          <div class="alpha-row">
+            <span class="alpha-text">玻璃不透明度 {{ Math.round(glassAlpha * 100) }}%</span>
+            <button type="button" class="alpha-reset" @click="applyGlassAlpha(DEFAULT_GLASS_ALPHA)">重置</button>
+          </div>
+          <input
+            :value="glassAlpha"
+            type="range"
+            min="0.15"
+            max="0.95"
+            step="0.02"
+            class="vol-slider full-slider"
+            aria-label="玻璃不透明度"
+            @input="applyGlassAlpha(Number(($event.target as HTMLInputElement).value))"
+          />
         </div>
 
         <div class="hub-section">
@@ -433,6 +485,18 @@ onBeforeUnmount(() => {
             <button type="button" class="ctrl-btn" @click="switchTrack(1)">⏭</button>
             <input v-model.number="volume" type="range" min="0.05" max="0.8" step="0.05" class="vol-slider" />
           </div>
+        </div>
+
+        <div class="hub-section">
+          <div class="hub-label">桌面看板娘</div>
+          <button
+            type="button"
+            class="pill-chip"
+            :class="{ active: companionVisible }"
+            @click="toggleCompanionFromHub"
+          >
+            {{ companionVisible ? '✨ 已召唤（点击收起）' : '✨ 召唤看板娘' }}
+          </button>
         </div>
 
         <div class="hub-section hub-status-mini">
@@ -474,6 +538,22 @@ onBeforeUnmount(() => {
               <span>磨砂柔光 · 沉稳通透</span>
             </div>
           </button>
+        </div>
+        <div class="alpha-box">
+          <div class="alpha-row">
+            <span class="alpha-text">玻璃不透明度 {{ Math.round(glassAlpha * 100) }}%</span>
+            <button type="button" class="alpha-reset" @click="applyGlassAlpha(DEFAULT_GLASS_ALPHA)">重置</button>
+          </div>
+          <input
+            :value="glassAlpha"
+            type="range"
+            min="0.15"
+            max="0.95"
+            step="0.02"
+            class="vol-slider full-slider"
+            aria-label="玻璃不透明度"
+            @input="applyGlassAlpha(Number(($event.target as HTMLInputElement).value))"
+          />
         </div>
       </div>
     </Transition>
@@ -618,8 +698,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .wallpaper-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
+  transform: translateZ(0);
+  will-change: transform;
   transition: background-image 0.5s ease;
   pointer-events: none;
 }
@@ -780,6 +866,8 @@ onBeforeUnmount(() => {
   padding: 0;
   max-height: 260px;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -816,7 +904,6 @@ onBeforeUnmount(() => {
 .toc-link:hover {
   background: var(--vp-c-brand-soft);
   color: var(--vp-c-text-1);
-  transform: translateX(2px);
 }
 
 .toc-item.active .toc-link {
@@ -950,6 +1037,40 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   accent-color: var(--vp-c-brand-1);
+}
+
+.full-slider {
+  width: 100%;
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.alpha-box {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--vp-c-divider);
+}
+
+.alpha-row {
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--vp-c-text-2);
+}
+
+.alpha-box .alpha-row {
+  margin-top: 0;
+}
+
+.alpha-reset {
+  border: none;
+  background: transparent;
+  color: var(--vp-c-brand-1);
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0;
 }
 
 /* 小屏四合一面板分节 */

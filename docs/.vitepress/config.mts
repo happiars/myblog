@@ -27,7 +27,7 @@ export default defineConfig({
     [
       'script',
       {},
-      `(()=>{try{var s=localStorage.getItem('happiars-blog-theme-style');document.documentElement.setAttribute('data-theme-style',s==='glass'?'glass':'liquid');}catch(e){document.documentElement.setAttribute('data-theme-style','liquid');}})();`
+      `(()=>{try{var s=localStorage.getItem('happiars-blog-theme-style');document.documentElement.setAttribute('data-theme-style',s==='glass'?'glass':'liquid');var a=Number(localStorage.getItem('happiars-blog-glass-alpha'));if(a>=0.15&&a<=0.95)document.documentElement.style.setProperty('--glass-alpha',String(a));}catch(e){document.documentElement.setAttribute('data-theme-style','liquid');}})();`
     ]
   ],
 

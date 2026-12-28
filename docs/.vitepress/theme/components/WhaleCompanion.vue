@@ -63,6 +63,7 @@ const STORAGE_CHATTER_KEY = 'happiars-blog-pet-chatter'
 const dockRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const isHidden = ref(false)
+const isCompactScreen = ref(false)
 const isPlayingGame = ref(false)
 const isSwitching = ref(false)
 const loadError = ref(false)
@@ -339,6 +340,15 @@ function launchPaperPlane() {
   activeGame.start()
 }
 
+function notifyCompanionState() {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent('blog-companion-state', {
+      detail: { visible: !isHidden.value }
+    })
+  )
+}
+
 function toggleHide() {
   isHidden.value = !isHidden.value
   if (isHidden.value) {
@@ -349,14 +359,21 @@ function toggleHide() {
     pixiApp?.renderer?.render(pixiApp.stage)
     say('我回来啦～继续陪你逛博客！', 3000)
   }
+  notifyCompanionState()
+}
+
+function onViewportResize() {
+  isCompactScreen.value = window.innerWidth < 960
 }
 
 async function initLive2D() {
   if (typeof window === 'undefined' || !canvasRef.value) return
 
-  if (window.innerWidth < 768) {
+  isCompactScreen.value = window.innerWidth < 960
+  if (window.innerWidth < 960) {
     isHidden.value = true
   }
+  notifyCompanionState()
 
   try {
     const savedId = localStorage.getItem(STORAGE_CHAR_KEY)
@@ -423,10 +440,14 @@ function onOutsideClick(e: PointerEvent) {
 
 onMounted(() => {
   initLive2D()
+  window.addEventListener('resize', onViewportResize)
+  window.addEventListener('blog-toggle-companion', toggleHide)
   document.addEventListener('pointerdown', onOutsideClick)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', onViewportResize)
+  window.removeEventListener('blog-toggle-companion', toggleHide)
   document.removeEventListener('pointerdown', onOutsideClick)
   if (bubbleTimer) clearTimeout(bubbleTimer)
   if (chatterTimer) clearInterval(chatterTimer)
@@ -445,9 +466,9 @@ onBeforeUnmount(() => {
     data-whale-companion="true"
     :style="{ left: `${posX}px`, bottom: `${posY}px` }"
   >
-    <!-- 折叠态迷你召唤按钮 -->
+    <!-- 折叠态迷你召唤按钮（仅桌面大屏显示；小屏/手机端已整合进右下角 ✦ 工具箱） -->
     <button
-      v-if="isHidden && !isPlayingGame"
+      v-if="isHidden && !isPlayingGame && !isCompactScreen"
       type="button"
       class="summon-pill"
       @click="toggleHide"
