@@ -1,161 +1,237 @@
 /**
- * 极简现代风格主题定制
- * 重点优化：留白、排版可读性、克制的浅色与暗黑配色
+ * 手账清新风（Planner / Journal Aesthetic）
+ * 暖米白方格/点阵纸底纹 + 暖棕琥珀与清新鼠尾草点缀 + 暗黑模式同步适配
  */
 
 :root {
   --vp-font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  --vp-font-family-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
   --vp-font-family-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular,
     Menlo, Monaco, Consolas, monospace;
 
-  /* 浅色模式：柔和纸白 + 克制的墨蓝强调色 */
-  --vp-c-bg: #ffffff;
-  --vp-c-bg-alt: #f8f9fa;
-  --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #f5f6f8;
+  /* 浅色模式：温润手账纸白 + 暖棕琥珀 + 清新植物绿点缀 */
+  --vp-c-bg: #faf6ee;
+  --vp-c-bg-alt: #f3ece0;
+  --vp-c-bg-elv: #fffdf8;
+  --vp-c-bg-soft: #f4ede1;
 
-  --vp-c-text-1: #18181b;
-  --vp-c-text-2: #52525b;
-  --vp-c-text-3: #8c8c96;
+  --vp-c-text-1: #2b241d;
+  --vp-c-text-2: #62564a;
+  --vp-c-text-3: #928474;
 
-  --vp-c-divider: #eaecef;
-  --vp-c-brand-1: #1f2937;
-  --vp-c-brand-2: #374151;
-  --vp-c-brand-3: #111827;
-  --vp-c-brand-soft: rgba(31, 41, 55, 0.08);
+  --vp-c-divider: #e6ddd0;
+  --vp-c-border: #e3d9ca;
+
+  --vp-c-brand-1: #b86832;
+  --vp-c-brand-2: #9b5424;
+  --vp-c-brand-3: #7d4119;
+  --vp-c-brand-soft: rgba(184, 104, 50, 0.12);
+
+  /* 手账专属视觉变量 */
+  --journal-grid-color: rgba(146, 126, 102, 0.12);
+  --journal-paper-bg: #fffdf8;
+  --journal-paper-border: #e7decb;
+  --journal-paper-hover-border: #d5b493;
+  --journal-shadow: 0 3px 14px rgba(58, 42, 24, 0.055), 0 1px 2px rgba(58, 42, 24, 0.04);
+  --journal-hover-shadow: 0 12px 28px rgba(74, 50, 26, 0.1), 0 2px 6px rgba(74, 50, 26, 0.05);
+
+  /* 半透明和纸胶带配色 */
+  --tape-amber: rgba(226, 178, 124, 0.45);
+  --tape-sage: rgba(154, 186, 158, 0.42);
+  --tape-rose: rgba(224, 168, 162, 0.4);
+
+  --badge-bg: #f4eadc;
+  --badge-text: #8f4f24;
+  --sage-bg: #ebf2ea;
+  --sage-text: #466b4c;
 }
 
 .dark {
-  /* 暗黑模式：深邃柔和的石墨灰，避免纯黑刺眼 */
-  --vp-c-bg: #111214;
-  --vp-c-bg-alt: #16181b;
-  --vp-c-bg-elv: #1a1c20;
-  --vp-c-bg-soft: #1b1d22;
+  /* 暗黑模式：深夜台灯下的手账纸（深炭褐 + 柔和琥珀金） */
+  --vp-c-bg: #161411;
+  --vp-c-bg-alt: #1c1915;
+  --vp-c-bg-elv: #211d18;
+  --vp-c-bg-soft: #221e19;
 
-  --vp-c-text-1: #eceef1;
-  --vp-c-text-2: #a1a6b0;
-  --vp-c-text-3: #6e7380;
+  --vp-c-text-1: #f2ebe1;
+  --vp-c-text-2: #b9afa2;
+  --vp-c-text-3: #877c6f;
 
-  --vp-c-divider: #252830;
-  --vp-c-brand-1: #e5e7eb;
-  --vp-c-brand-2: #d1d5db;
-  --vp-c-brand-3: #f9fafb;
-  --vp-c-brand-soft: rgba(229, 231, 235, 0.1);
+  --vp-c-divider: #2e2822;
+  --vp-c-border: #332c25;
+
+  --vp-c-brand-1: #e0a36f;
+  --vp-c-brand-2: #ebb78a;
+  --vp-c-brand-3: #c78652;
+  --vp-c-brand-soft: rgba(224, 163, 111, 0.14);
+
+  --journal-grid-color: rgba(210, 188, 160, 0.06);
+  --journal-paper-bg: #1e1a16;
+  --journal-paper-border: #312a23;
+  --journal-paper-hover-border: #634b36;
+  --journal-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --journal-hover-shadow: 0 14px 32px rgba(0, 0, 0, 0.44);
+
+  --tape-amber: rgba(224, 163, 111, 0.28);
+  --tape-sage: rgba(138, 178, 145, 0.25);
+  --tape-rose: rgba(218, 152, 146, 0.24);
+
+  --badge-bg: rgba(224, 163, 111, 0.14);
+  --badge-text: #e8b487;
+  --sage-bg: rgba(138, 178, 145, 0.14);
+  --sage-text: #9bc4a2;
 }
 
-/* 顶部导航栏更清爽通透 */
+/* 手账方格纸底纹背景 */
+body,
+.VPContent {
+  background-color: var(--vp-c-bg);
+  background-image:
+    linear-gradient(to right, var(--journal-grid-color) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--journal-grid-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: top center;
+}
+
+/* 顶部导航栏：柔和半透明纸感 */
 .VPNavBar {
-  border-bottom: 1px solid var(--vp-c-divider);
-  backdrop-filter: blur(10px);
+  background-color: color-mix(in srgb, var(--vp-c-bg) 86%, transparent) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px dashed var(--vp-c-divider) !important;
 }
 
 .VPNavBar .title {
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--vp-font-family-serif);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-/* 正文容器：更适合长文阅读的宽度与留白 */
+/* 正文容器：舒适的手账纸张比例 */
 .VPDoc .content-container {
-  max-width: 720px !important;
+  max-width: 790px !important;
   margin: 0 auto;
 }
 
 .vp-doc {
   font-size: 16px;
-  line-height: 1.85;
-  letter-spacing: 0.01em;
+  line-height: 1.88;
+  letter-spacing: 0.015em;
 }
 
 .vp-doc h1 {
+  font-family: var(--vp-font-family-serif);
   font-size: 2rem;
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
   margin-bottom: 1.25rem;
 }
 
 .vp-doc h2 {
+  font-family: var(--vp-font-family-serif);
   font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  margin-top: 2.5rem;
-  border-top: 1px solid var(--vp-c-divider);
-  padding-top: 1.5rem;
+  font-weight: 700;
+  margin-top: 2.4rem;
+  border-top: 1px dashed var(--vp-c-divider);
+  padding-top: 1.4rem;
 }
 
 .vp-doc h3 {
-  font-size: 1.12rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  margin-top: 1.75rem;
+  margin-top: 1.7rem;
 }
 
 .vp-doc p {
-  margin: 1.15rem 0;
+  margin: 1.1rem 0;
 }
 
 .vp-doc blockquote {
-  border-left: 2px solid var(--vp-c-brand-1);
+  border-left: 3px solid var(--vp-c-brand-1);
+  background: var(--journal-paper-bg);
   color: var(--vp-c-text-2);
-  background: transparent;
-  padding-left: 1rem;
+  border-radius: 0 12px 12px 0;
+  padding: 0.8rem 1.2rem;
+  box-shadow: var(--journal-shadow);
 }
 
-.vp-doc a {
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
+.vp-doc div[class*='language-'] {
+  border-radius: 14px;
+  border: 1px solid var(--journal-paper-border);
 }
 
-/* 首页 Hero 区块 */
-.blog-hero {
-  padding: 2.5rem 0 2rem;
+/* 通用手账和纸胶带装饰类 */
+.washi-tape {
+  position: absolute;
+  height: 22px;
+  width: 84px;
+  background: var(--tape-amber);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  clip-path: polygon(
+    2% 0%, 98% 0%, 100% 15%, 97% 35%, 100% 55%, 98% 80%, 100% 100%,
+    2% 100%, 0% 82%, 3% 58%, 0% 34%, 2% 12%
+  );
 }
 
-.blog-hero h1 {
-  margin: 0 0 0.9rem !important;
-  font-size: 2.25rem !important;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+.washi-tape.sage {
+  background: var(--tape-sage);
 }
 
-.blog-hero p {
-  margin: 0 !important;
-  max-width: 38rem;
-  font-size: 1.05rem;
-  line-height: 1.8;
-  color: var(--vp-c-text-2);
+.washi-tape.rose {
+  background: var(--tape-rose);
 }
 
+/* 首页区块标题 */
 .section-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-top: 2.25rem;
+  margin: 2.4rem 0 1.25rem;
 }
 
 .section-heading h2 {
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
-  font-size: 0.92rem !important;
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.88rem !important;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.section-heading h2::before {
+  content: '✦';
+  color: var(--vp-c-brand-1);
+  font-size: 0.9rem;
 }
 
 .section-heading a {
-  font-size: 0.88rem;
-  color: var(--vp-c-text-2);
-  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--vp-c-brand-1);
+  text-decoration: none !important;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .section-heading a:hover {
-  color: var(--vp-c-text-1);
+  opacity: 0.85;
+  transform: translateX(2px);
 }
 
-/* 页脚保持低调简洁 */
+/* 页脚 */
 .VPFooter {
-  border-top: 1px solid var(--vp-c-divider) !important;
-  padding: 2rem 1.5rem !important;
+  background-color: transparent !important;
+  border-top: 1px dashed var(--vp-c-divider) !important;
+  padding: 2rem 1.5rem 4.5rem !important;
 }

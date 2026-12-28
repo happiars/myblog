@@ -2,6 +2,9 @@
 title: 极简排版的 Markdown 写作示例
 date: 2026-12-27
 description: 展示代码块、提示框、引用与列表在浅色和暗黑模式下的排版效果。
+tags:
+  - 设计
+  - Markdown
 ---
 
 # 极简排版的 Markdown 写作示例

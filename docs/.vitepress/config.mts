@@ -20,7 +20,7 @@ export default defineConfig({
   lastUpdated: true,
 
   head: [
-    ['meta', { name: 'theme-color', content: '#ffffff' }]
+    ['meta', { name: 'theme-color', content: '#faf7f2' }]
   ],
 
   themeConfig: {
@@ -29,6 +29,7 @@ export default defineConfig({
     nav: [
       { text: '首页', link: '/' },
       { text: '文章', link: '/posts/' },
+      { text: '说说', link: '/moments' },
       { text: '关于', link: '/about' }
     ],
 
