@@ -27,6 +27,15 @@ const openWalletDay = ref<string | null>(null)
 const activeCardByDay = ref<Record<string, number>>({})
 let lastWheelTime = 0
 let wheelLockUntil = 0
+let isTouchInteraction = false
+
+// 手机端直接在卡包照片上上下滑动翻牌（类比电脑滚轮）
+let cardSwipeDay: string | null = null
+let cardSwipeStartY = 0
+let cardSwipeLastY = 0
+let cardSwipeMoved = false
+
+// 右侧竖向滑条触摸/指针状态
 let activeScrubDay: string | null = null
 let activeScrubPointerId = -1
 
@@ -35,11 +44,32 @@ function updateFromScrubber(day: string, total: number, el: HTMLElement, clientY
   const rect = el.getBoundingClientRect()
   const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(1, rect.height)))
   const idx = Math.min(total - 1, Math.floor(ratio * total))
-  wheelLockUntil = Date.now() + 300
+  wheelLockUntil = Date.now() + 350
   setSelectedIndex(day, idx, total)
 }
 
+function onScrubTouchStart(day: string, total: number, e: TouchEvent) {
+  isTouchInteraction = true
+  const touch = e.touches[0]
+  if (!touch) return
+  openWalletDay.value = day
+  activeScrubDay = day
+  updateFromScrubber(day, total, e.currentTarget as HTMLElement, touch.clientY)
+}
+
+function onScrubTouchMove(day: string, total: number, e: TouchEvent) {
+  if (activeScrubDay !== day) return
+  const touch = e.touches[0]
+  if (!touch) return
+  updateFromScrubber(day, total, e.currentTarget as HTMLElement, touch.clientY)
+}
+
+function onScrubTouchEnd(day: string) {
+  if (activeScrubDay === day) activeScrubDay = null
+}
+
 function onScrubPointerDown(day: string, total: number, e: PointerEvent) {
+  if (e.pointerType === 'touch') return
   e.preventDefault()
   e.stopPropagation()
   openWalletDay.value = day
@@ -51,7 +81,7 @@ function onScrubPointerDown(day: string, total: number, e: PointerEvent) {
 }
 
 function onScrubPointerMove(day: string, total: number, e: PointerEvent) {
-  if (activeScrubDay !== day || e.pointerId !== activeScrubPointerId) return
+  if (e.pointerType === 'touch' || activeScrubDay !== day || e.pointerId !== activeScrubPointerId) return
   e.preventDefault()
   e.stopPropagation()
   updateFromScrubber(day, total, e.currentTarget as HTMLElement, e.clientY)
@@ -65,6 +95,58 @@ function onScrubPointerUp(day: string, e: PointerEvent) {
     ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
   } catch {
     // 忽略
+  }
+}
+
+// 手机端：手指直接在已展开的卡包上上下滑动，像电脑滚轮一样一张张翻图
+function onStackTouchStart(day: string, total: number, e: TouchEvent) {
+  isTouchInteraction = true
+  if (openWalletDay.value !== day || total <= 1) {
+    cardSwipeDay = null
+    return
+  }
+  const touch = e.touches[0]
+  if (!touch) return
+  cardSwipeDay = day
+  cardSwipeStartY = touch.clientY
+  cardSwipeLastY = touch.clientY
+  cardSwipeMoved = false
+}
+
+function onStackTouchMove(day: string, total: number, e: TouchEvent) {
+  if (cardSwipeDay !== day || openWalletDay.value !== day || total <= 1) return
+  const touch = e.touches[0]
+  if (!touch) return
+
+  const totalDy = Math.abs(touch.clientY - cardSwipeStartY)
+  if (totalDy > 8) {
+    cardSwipeMoved = true
+  }
+
+  // 阻止手机页面跟着上下滚动，专心翻卡包
+  e.preventDefault()
+  e.stopPropagation()
+
+  const stepPx = 28
+  const dy = touch.clientY - cardSwipeLastY
+  if (Math.abs(dy) >= stepPx) {
+    const step = dy > 0 ? 1 : -1
+    const cur = getSelectedIndex(day)
+    if (cur < 0) {
+      setSelectedIndex(day, step > 0 ? 0 : total - 1, total)
+    } else {
+      setSelectedIndex(day, cur + step, total)
+    }
+    cardSwipeLastY = touch.clientY
+  }
+}
+
+function onStackTouchEnd() {
+  cardSwipeDay = null
+  if (cardSwipeMoved) {
+    setTimeout(() => {
+      cardSwipeMoved = false
+    }, 80)
   }
 }
 
@@ -149,12 +231,15 @@ function setSelectedIndex(day: string, idx: number, total: number) {
 }
 
 function onWalletEnter(day: string) {
+  // 手机触屏忽略浏览器合成的幽灵 mouseenter，由真实点击控制展开
+  if (isTouchInteraction) return
   openWalletDay.value = day
   // 鼠标刚靠近卡包时进入展开选图态，不默认放大第 1 张
   activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
 }
 
 function onWalletLeave(day: string) {
+  if (isTouchInteraction) return
   if (openWalletDay.value === day) {
     openWalletDay.value = null
     activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
@@ -162,7 +247,7 @@ function onWalletLeave(day: string) {
 }
 
 function onSlotMouseEnter(day: string, idx: number, total: number) {
-  if (openWalletDay.value !== day) return
+  if (isTouchInteraction || openWalletDay.value !== day) return
   // 滚轮选图期间短暂锁住鼠标悬停抢焦，保证滚轮可以一直顺畅选图
   if (Date.now() < wheelLockUntil) return
   setSelectedIndex(day, idx, total)
@@ -192,8 +277,14 @@ function onWalletWheel(day: string, total: number, e: WheelEvent) {
 }
 
 function onWalletCardClick(day: string, idx: number, photo: GalleryPhoto) {
+  if (cardSwipeMoved) return
   if (openWalletDay.value !== day) {
     openWalletDay.value = day
+    activeCardByDay.value = { ...activeCardByDay.value, [day]: -1 }
+    return
+  }
+  // 手机端：如果还没选中这张，先让它冒头选中；若已冒头（或电脑端），直接放大查看
+  if (isTouchInteraction && getSelectedIndex(day) !== idx) {
     setSelectedIndex(day, idx, 999)
     return
   }
@@ -296,6 +387,16 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'ArrowRight') nextPhoto()
 }
 
+function onDocTouchStart(e: TouchEvent) {
+  if (!openWalletDay.value) return
+  const target = e.target as HTMLElement | null
+  if (target && !target.closest('.wallet-drawer')) {
+    const prev = openWalletDay.value
+    openWalletDay.value = null
+    activeCardByDay.value = { ...activeCardByDay.value, [prev]: -1 }
+  }
+}
+
 onMounted(() => {
   try {
     const saved = localStorage.getItem(MODE_STORAGE_KEY)
@@ -306,10 +407,12 @@ onMounted(() => {
     // 忽略
   }
   window.addEventListener('keydown', onKeyDown)
+  document.addEventListener('touchstart', onDocTouchStart, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
+  document.removeEventListener('touchstart', onDocTouchStart)
 })
 </script>
 
@@ -377,6 +480,10 @@ onBeforeUnmount(() => {
                 ? `${Math.min(group.photos.length * 36 + 52, 240)}px`
                 : '26px'
           }"
+          @touchstart="onStackTouchStart(group.day, group.photos.length, $event)"
+          @touchmove="onStackTouchMove(group.day, group.photos.length, $event)"
+          @touchend="onStackTouchEnd"
+          @touchcancel="onStackTouchEnd"
         >
           <div
             v-for="(photo, idx) in group.photos"
@@ -402,7 +509,7 @@ onBeforeUnmount(() => {
               </div>
             </button>
           </div>
-          <!-- 右侧竖向滑动选图条（卡包展开且多图时浮现，手机端单手上下滑动精准选图） -->
+          <!-- 右侧竖向滑动选图条（原生 touch + pointer 双重支持，手机端内缩避开系统边缘返回） -->
           <div
             v-if="openWalletDay === group.day && group.photos.length > 1"
             class="wallet-scrubber"
@@ -412,6 +519,10 @@ onBeforeUnmount(() => {
             :aria-valuemax="group.photos.length"
             :aria-valuenow="Math.max(1, getSelectedIndex(group.day) + 1)"
             @click.stop
+            @touchstart.stop.prevent="onScrubTouchStart(group.day, group.photos.length, $event)"
+            @touchmove.stop.prevent="onScrubTouchMove(group.day, group.photos.length, $event)"
+            @touchend.stop="onScrubTouchEnd(group.day)"
+            @touchcancel.stop="onScrubTouchEnd(group.day)"
             @pointerdown="onScrubPointerDown(group.day, group.photos.length, $event)"
             @pointermove="onScrubPointerMove(group.day, group.photos.length, $event)"
             @pointerup="onScrubPointerUp(group.day, $event)"
@@ -732,7 +843,7 @@ onBeforeUnmount(() => {
 }
 
 .wallet-drawer.is-open .wallet-stack {
-  padding-right: 34px;
+  padding-right: 42px;
 }
 
 .wallet-slot {
@@ -745,16 +856,16 @@ onBeforeUnmount(() => {
 }
 
 .wallet-drawer.is-open .wallet-slot {
-  right: 34px;
+  right: 42px;
 }
 
-/* 右侧竖向滑动选图条（适配手机端单手上下滑动挑图） */
+/* 右侧竖向滑动选图条（加宽至 38px 并内缩避开手机边缘侧滑返回） */
 .wallet-scrubber {
   position: absolute;
-  right: -2px;
-  top: 12px;
+  right: 0;
+  top: 10px;
   bottom: 18px;
-  width: 28px;
+  width: 38px;
   z-index: 55;
   display: flex;
   align-items: center;
