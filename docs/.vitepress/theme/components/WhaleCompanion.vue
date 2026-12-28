@@ -88,7 +88,7 @@ const showTodo = ref(false)
 const todoInput = ref('')
 const todos = ref<TodoItem[]>([
   { id: 't-1', text: '试试点击 ✈ 玩一局纸飞机开火', done: false },
-  { id: 't-2', text: '在「说说」里发一条 7bu.top 配图动态', done: false }
+  { id: 't-2', text: '点右下角 🖼 切换壁纸欣赏', done: false }
 ])
 
 const currentChar = computed(() => CHARACTERS[currentIdx.value])

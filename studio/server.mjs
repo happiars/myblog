@@ -200,6 +200,17 @@ async function runGit(args, proxy = '') {
 
 const server = http.createServer(async (req, res) => {
   try {
+    // 安全校验：仅允许来自本机同源的请求，防范恶意网页 CSRF 与 DNS Rebinding
+    const hostHeader = String(req.headers.host || '')
+    const allowedHosts = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`])
+    if (!allowedHosts.has(hostHeader)) {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden Host' })
+    }
+    const originHeader = req.headers.origin
+    if (originHeader && originHeader !== `http://${HOST}:${PORT}` && originHeader !== `http://localhost:${PORT}`) {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden Origin' })
+    }
+
     const url = new URL(req.url || '/', `http://${HOST}:${PORT}`)
     const pathname = url.pathname
 
