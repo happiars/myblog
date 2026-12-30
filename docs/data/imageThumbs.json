@@ -61,5 +61,47 @@
     "height": 720,
     "origBytes": 6440085,
     "thumbBytes": 41686
+  },
+  "https://bu.dusays.com/2026/12/31/6b352c76c20de.png": {
+    "thumb": "thumbs/2bce77d622b5.webp",
+    "width": 720,
+    "height": 450,
+    "origBytes": 4689513,
+    "thumbBytes": 36602
+  },
+  "https://bu.dusays.com/2026/12/31/6b352ca1768cb.png": {
+    "thumb": "thumbs/f95848105be1.webp",
+    "width": 720,
+    "height": 450,
+    "origBytes": 2041476,
+    "thumbBytes": 24268
+  },
+  "https://bu.dusays.com/2026/12/31/6b352d8f51f62.png": {
+    "thumb": "thumbs/56458e2c7251.webp",
+    "width": 720,
+    "height": 450,
+    "origBytes": 2828733,
+    "thumbBytes": 23586
+  },
+  "https://bu.dusays.com/2026/12/31/6b352d977f4f6.jpg": {
+    "thumb": "thumbs/7a0b8039b5cf.webp",
+    "width": 648,
+    "height": 486,
+    "origBytes": 420722,
+    "thumbBytes": 39426
+  },
+  "https://bu.dusays.com/2026/12/31/6b352da02cae4.png": {
+    "thumb": "thumbs/d10b5e091d06.webp",
+    "width": 720,
+    "height": 450,
+    "origBytes": 1960033,
+    "thumbBytes": 17784
+  },
+  "https://bu.dusays.com/2026/12/31/6b352db8054e5.png": {
+    "thumb": "thumbs/851450e12cb3.webp",
+    "width": 720,
+    "height": 450,
+    "origBytes": 2717277,
+    "thumbBytes": 34366
   }
 }
