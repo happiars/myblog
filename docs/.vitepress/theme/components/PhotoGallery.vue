@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { momentsData } from '../../../data/moments'
 import { galleryCovers } from '../../../data/galleryCovers'
+import {
+  formatFileSize,
+  getPreviewEntry,
+  getPreviewUrl,
+  hasPreviewThumb
+} from '../utils/imagePreview'
 
 interface GalleryPhoto {
   url: string
@@ -109,10 +115,58 @@ const allPhotos = computed<GalleryPhoto[]>(() =>
   dayGroups.value.flatMap((g) => g.photos)
 )
 
-// 全屏灯箱状态
+// 全屏灯箱状态（秒开已缓存的 WebP 预览图，后台静默升级高清原图）
 const activeIndex = ref<number | null>(null)
 const activePhoto = computed(() =>
   activeIndex.value !== null ? allPhotos.value[activeIndex.value] || null : null
+)
+const hdLoadedCache = new Set<string>()
+const isLightboxHdReady = ref(false)
+const isLightboxHdLoading = ref(false)
+let hdLoadToken = 0
+
+const activeLightboxSrc = computed(() => {
+  const photo = activePhoto.value
+  if (!photo) return ''
+  return isLightboxHdReady.value ? photo.url : getPreviewUrl(photo.url)
+})
+
+const activeLightboxMeta = computed(() =>
+  activePhoto.value ? getPreviewEntry(activePhoto.value.url) : null
+)
+
+watch(
+  () => activePhoto.value?.url || '',
+  (orig) => {
+    hdLoadToken++
+    const token = hdLoadToken
+    if (!orig) {
+      isLightboxHdReady.value = false
+      isLightboxHdLoading.value = false
+      return
+    }
+    if (!hasPreviewThumb(orig) || hdLoadedCache.has(orig)) {
+      isLightboxHdReady.value = true
+      isLightboxHdLoading.value = false
+      return
+    }
+    isLightboxHdReady.value = false
+    isLightboxHdLoading.value = true
+    const img = new Image()
+    img.onload = () => {
+      hdLoadedCache.add(orig)
+      if (token === hdLoadToken) {
+        isLightboxHdReady.value = true
+        isLightboxHdLoading.value = false
+      }
+    }
+    img.onerror = () => {
+      if (token === hdLoadToken) {
+        isLightboxHdLoading.value = false
+      }
+    }
+    img.src = orig
+  }
 )
 
 function isDayOpen(day: string): boolean {
@@ -523,7 +577,7 @@ function getCardStyle(day: string, index: number, total: number): Record<string,
   let stack = 15
 
   if (open) {
-    lift = -96
+    lift = -108
     spread = 40
     fan = 5
     stack = 28
@@ -743,7 +797,14 @@ onBeforeUnmount(() => {
             class="photo-tile"
             @click="openLightbox(photo.globalIndex)"
           >
-            <img :src="photo.url" :alt="photo.caption || group.day" loading="lazy" />
+            <img
+              :src="getPreviewUrl(photo.url)"
+              :width="getPreviewEntry(photo.url)?.width"
+              :height="getPreviewEntry(photo.url)?.height"
+              :alt="photo.caption || group.day"
+              loading="lazy"
+              decoding="async"
+            />
             <div v-if="photo.caption || photo.mood" class="tile-overlay">
               <span v-if="photo.mood" class="tile-mood">{{ photo.mood }}</span>
               <p v-if="photo.caption" class="tile-caption">{{ photo.caption }}</p>
@@ -781,10 +842,11 @@ onBeforeUnmount(() => {
           <div class="gf-back" aria-hidden="true">
             <img
               v-if="group.photos[0]"
-              :src="group.photos[0].url"
+              :src="getPreviewUrl(group.photos[0].url)"
               alt=""
               class="gf-back-aura"
               loading="lazy"
+              decoding="async"
             />
             <div class="gf-back-tint"></div>
             <svg class="gf-stroke-svg" viewBox="0 0 340 272" preserveAspectRatio="none">
@@ -827,7 +889,14 @@ onBeforeUnmount(() => {
               @focus="setSelectedIndex(group.day, idx, group.photos.length, true)"
               @click.stop="onWalletCardClick(group.day, idx, group.photos.length, photo)"
             >
-              <img :src="photo.url" :alt="photo.caption || group.day" loading="lazy" />
+              <img
+                :src="getPreviewUrl(photo.url)"
+                :width="getPreviewEntry(photo.url)?.width"
+                :height="getPreviewEntry(photo.url)?.height"
+                :alt="photo.caption || group.day"
+                loading="lazy"
+                decoding="async"
+              />
               <span class="card-index-badge">
                 {{ idx === 0 ? 'COVER' : `#${idx + 1}` }}
               </span>
@@ -1024,13 +1093,22 @@ onBeforeUnmount(() => {
           </button>
 
           <div class="lb-stage" @click.self="closeLightbox">
-            <img :src="activePhoto.url" :alt="activePhoto.caption" class="lb-img" />
+            <img :src="activeLightboxSrc" :alt="activePhoto.caption" class="lb-img" />
             <div class="lb-meta">
               <div class="lb-meta-top">
                 <time>{{ activePhoto.date }}</time>
                 <span v-if="activePhoto.mood">· {{ activePhoto.mood }}</span>
                 <span v-if="activePhoto.location">· 📍 {{ activePhoto.location }}</span>
                 <span class="lb-idx">{{ (activeIndex ?? 0) + 1 }} / {{ allPhotos.length }}</span>
+                <span v-if="activeLightboxMeta" class="lb-quality-tag" :class="{ ready: isLightboxHdReady }">
+                  {{
+                    isLightboxHdReady
+                      ? `✦ 高清原图 ${formatFileSize(activeLightboxMeta.origBytes)}`
+                      : isLightboxHdLoading
+                        ? `预览 ${formatFileSize(activeLightboxMeta.thumbBytes)} · 加载原图中…`
+                        : `预览图 ${formatFileSize(activeLightboxMeta.thumbBytes)}`
+                  }}
+                </span>
               </div>
               <p v-if="activePhoto.caption" class="lb-caption">{{ activePhoto.caption }}</p>
             </div>
@@ -1258,7 +1336,7 @@ onBeforeUnmount(() => {
 /* 固定顶部升起余量（不靠动画改 padding-top 引起页面高度跳动与回流） */
 .gf-folder-unit {
   position: relative;
-  padding: 124px 10px 8px;
+  padding: 136px 10px 8px;
   display: flex;
   justify-content: center;
   isolation: isolate;
@@ -1822,6 +1900,20 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   font-family: var(--vp-font-family-mono);
+}
+
+.lb-quality-tag {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(203, 213, 225, 0.92);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.74rem;
+}
+
+.lb-quality-tag.ready {
+  background: rgba(96, 165, 250, 0.2);
+  color: #bae6fd;
 }
 
 .lb-caption {

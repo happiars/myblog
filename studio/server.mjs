@@ -4,6 +4,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { compressBufferToThumb, getThumbStats, syncMomentThumbs } from '../scripts/compress-thumbs.mjs'
 
 const execFileAsync = promisify(execFile)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -282,8 +283,34 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'PUT') {
         const body = await readBody(req)
         const saved = await writeDataJson(key, body.data)
-        return sendJson(res, 200, { ok: true, data: saved })
+        let thumbStats = null
+        if (key === 'moments') {
+          try {
+            const secrets = await loadSecrets()
+            const proxy = secrets.gitProxy?.trim() || (await detectWindowsProxy())
+            thumbStats = await syncMomentThumbs({ force: false, proxy })
+          } catch {
+            // 预览图压缩失败不阻断说说保存
+          }
+        }
+        return sendJson(res, 200, { ok: true, data: saved, thumbStats })
       }
+    }
+
+    // 说说与相册预览图压缩状态与一键同步接口
+    if (pathname === '/api/thumbs/status' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, stats: await getThumbStats() })
+    }
+
+    if (pathname === '/api/thumbs/sync' && req.method === 'POST') {
+      const body = await readBody(req)
+      const secrets = await loadSecrets()
+      const proxy = secrets.gitProxy?.trim() || (await detectWindowsProxy())
+      const stats = await syncMomentThumbs({
+        force: Boolean(body.force),
+        proxy
+      })
+      return sendJson(res, 200, { ok: true, stats })
     }
 
     // 相册每日封面映射管理（Object 格式：{ "YYYY-MM-DD": "url" }）
@@ -361,7 +388,14 @@ const server = http.createServer(async (req, res) => {
           error: result?.message || `上传失败（HTTP ${resp.status}），请检查 Token 是否有效。`
         })
       }
-      return sendJson(res, 200, { ok: true, url: imgUrl })
+      // 上传后顺手在内存中压缩一份本地 WebP 预览图，说说与相册秒开零等待
+      let thumbEntry = null
+      try {
+        thumbEntry = await compressBufferToThumb(imgUrl, buffer)
+      } catch {
+        // 压缩失败不影响图床直链返回
+      }
+      return sendJson(res, 200, { ok: true, url: imgUrl, thumb: thumbEntry })
     }
 
     // Git 状态检查

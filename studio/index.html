@@ -431,6 +431,7 @@
       draftPost: null,
       moments: [],
       galleryCovers: {},
+      thumbStats: { totalImages: 0, coveredImages: 0, origText: '0 B', thumbText: '0 B', savedPercent: 0 },
       wallpapers: [],
       friends: [],
       settings: { imageBedEndpoint: 'https://7bu.top/api/v1/upload', imageBedToken: '', gitProxy: '' },
@@ -555,10 +556,11 @@
     }
 
     async function loadAll() {
-      const [p, m, gc, w, f, s] = await Promise.all([
+      const [p, m, gc, th, w, f, s] = await Promise.all([
         api('/api/posts'),
         api('/api/moments'),
         api('/api/gallery-covers'),
+        api('/api/thumbs/status'),
         api('/api/wallpapers'),
         api('/api/friends'),
         api('/api/settings')
@@ -566,6 +568,7 @@
       state.posts = p.posts
       state.moments = m.data
       state.galleryCovers = gc.data || {}
+      state.thumbStats = th.stats || state.thumbStats
       state.wallpapers = w.data
       state.friends = f.data
       state.settings = s.settings
@@ -575,6 +578,56 @@
       }
       await refreshGitStatus()
       render()
+    }
+
+    function renderThumbCompressBanner() {
+      const ts = state.thumbStats || {}
+      const total = ts.totalImages || 0
+      const covered = ts.coveredImages || 0
+      const allDone = total > 0 && covered >= total
+      return `
+        <div class="card row-between" style="border-color:${allDone ? 'rgba(5,150,105,0.35)' : 'rgba(79,110,247,0.35)'};">
+          <div>
+            <strong>🗜️ 说说与相册预览图压缩（WebP 加速）</strong>
+            <div style="font-size:12.5px;color:var(--text-2);margin-top:4px;">
+              已生成 <strong>${covered} / ${total}</strong> 张轻量预览图 ·
+              体积 <code>${escapeHtml(ts.origText || '0 B')}</code> → <code>${escapeHtml(ts.thumbText || '0 B')}</code>
+              ${ts.savedPercent ? `<span class="tag-chip" style="margin-left:6px;background:rgba(5,150,105,0.12);color:var(--ok);">节省 ${ts.savedPercent}%</span>` : ''}
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" data-sync-thumbs="normal">🗜️ 压缩新增图片</button>
+            <button class="btn" data-sync-thumbs="force">♻️ 全部重压</button>
+          </div>
+        </div>
+      `
+    }
+
+    function bindThumbCompressButtons(root) {
+      root.querySelectorAll('[data-sync-thumbs]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const force = btn.dataset.syncThumbs === 'force'
+          const origText = btn.textContent
+          btn.disabled = true
+          btn.textContent = '压缩中…'
+          toast(force ? '正在重新压缩全部预览图…' : '正在检测并压缩未优化图片…')
+          try {
+            const res = await api('/api/thumbs/sync', {
+              method: 'POST',
+              body: JSON.stringify({ force })
+            })
+            state.thumbStats = res.stats
+            await refreshGitStatus()
+            render()
+            const failNote = res.stats.failed?.length ? `（${res.stats.failed.length} 张失败）` : ''
+            toast(`压缩完成：${res.stats.origText} → ${res.stats.thumbText}（节省 ${res.stats.savedPercent}%）${failNote}`)
+          } catch (err) {
+            toast(err.message)
+            btn.disabled = false
+            btn.textContent = origText
+          }
+        })
+      })
     }
 
     function selectPost(slug, doRender = true) {
@@ -724,6 +777,7 @@
     function renderMomentsView(root) {
       root.innerHTML = `
         <div class="stack">
+          ${renderThumbCompressBanner()}
           <div class="card">
             <div class="row-between" style="margin-bottom:10px;">
               <strong>✎ 发布新说说（直接写入 docs/data/moments.json）</strong>
@@ -793,10 +847,13 @@
         const next = [item, ...state.moments]
         const res = await api('/api/moments', { method: 'PUT', body: JSON.stringify({ data: next }) })
         state.moments = res.data
+        if (res.thumbStats) state.thumbStats = res.thumbStats
         await refreshGitStatus()
         render()
-        toast('新说说已保存到本地！')
+        toast('新说说已保存并自动压缩预览图！')
       })
+
+      bindThumbCompressButtons(root)
 
       root.querySelectorAll('[data-del-moment]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -805,9 +862,10 @@
           const next = state.moments.filter((_, i) => i !== idx)
           const res = await api('/api/moments', { method: 'PUT', body: JSON.stringify({ data: next }) })
           state.moments = res.data
+          if (res.thumbStats) state.thumbStats = res.thumbStats
           await refreshGitStatus()
           render()
-          toast('说说已删除')
+          toast('说说已删除并清理多余预览图')
         })
       })
     }
@@ -1027,6 +1085,7 @@
 
       root.innerHTML = `
         <div class="stack">
+          ${renderThumbCompressBanner()}
           ${entries
             .map(([day, urls]) => {
               const chosen = state.galleryCovers[day] || urls[0]
@@ -1057,6 +1116,8 @@
             .join('')}
         </div>
       `
+
+      bindThumbCompressButtons(root)
 
       root.querySelectorAll('[data-set-cover-day]').forEach((btn) => {
         btn.addEventListener('click', async () => {

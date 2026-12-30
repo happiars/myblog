@@ -1,16 +1,66 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { momentsData, type MomentItem } from '../../../data/moments'
+import {
+  formatFileSize,
+  getPreviewEntry,
+  getPreviewUrl,
+  hasPreviewThumb
+} from '../utils/imagePreview'
 
 const LIKE_STORAGE_KEY = 'happiars-blog-moment-likes'
 
 const items = ref<MomentItem[]>([...momentsData])
 const likedIds = ref<Set<string>>(new Set())
 
-// 全屏图片灯箱状态
+// 全屏图片灯箱状态（秒开轻量 WebP 预览图，后台无感升级高清原图）
 const lightboxImages = ref<string[]>([])
 const lightboxIndex = ref(0)
 const isLightboxOpen = computed(() => lightboxImages.value.length > 0)
+const currentLightboxOrig = computed(() => lightboxImages.value[lightboxIndex.value] || '')
+const hdLoadedCache = new Set<string>()
+const isLightboxHdReady = ref(false)
+const isLightboxHdLoading = ref(false)
+let hdLoadToken = 0
+
+const currentLightboxSrc = computed(() => {
+  const orig = currentLightboxOrig.value
+  if (!orig) return ''
+  return isLightboxHdReady.value ? orig : getPreviewUrl(orig)
+})
+
+const currentLightboxMeta = computed(() => getPreviewEntry(currentLightboxOrig.value))
+
+watch(currentLightboxOrig, (orig) => {
+  hdLoadToken++
+  const token = hdLoadToken
+  if (!orig) {
+    isLightboxHdReady.value = false
+    isLightboxHdLoading.value = false
+    return
+  }
+  if (!hasPreviewThumb(orig) || hdLoadedCache.has(orig)) {
+    isLightboxHdReady.value = true
+    isLightboxHdLoading.value = false
+    return
+  }
+  isLightboxHdReady.value = false
+  isLightboxHdLoading.value = true
+  const img = new Image()
+  img.onload = () => {
+    hdLoadedCache.add(orig)
+    if (token === hdLoadToken) {
+      isLightboxHdReady.value = true
+      isLightboxHdLoading.value = false
+    }
+  }
+  img.onerror = () => {
+    if (token === hdLoadToken) {
+      isLightboxHdLoading.value = false
+    }
+  }
+  img.src = orig
+})
 
 function loadLikes() {
   try {
@@ -134,7 +184,14 @@ onBeforeUnmount(() => {
             class="photo-cell"
             @click="openLightbox(item.images!, i)"
           >
-            <img :src="imgUrl" :alt="`动态配图 ${i + 1}`" loading="lazy" />
+            <img
+              :src="getPreviewUrl(imgUrl)"
+              :width="getPreviewEntry(imgUrl)?.width"
+              :height="getPreviewEntry(imgUrl)?.height"
+              :alt="`动态配图 ${i + 1}`"
+              loading="lazy"
+              decoding="async"
+            />
           </button>
         </div>
 
@@ -179,7 +236,7 @@ onBeforeUnmount(() => {
             ‹
           </button>
           <img
-            :src="lightboxImages[lightboxIndex]"
+            :src="currentLightboxSrc"
             class="lb-img"
             alt="放大预览"
           />
@@ -192,8 +249,19 @@ onBeforeUnmount(() => {
           >
             ›
           </button>
-          <div v-if="lightboxImages.length > 1" class="lb-counter">
-            {{ lightboxIndex + 1 }} / {{ lightboxImages.length }}
+          <div class="lb-counter">
+            <span v-if="lightboxImages.length > 1">
+              {{ lightboxIndex + 1 }} / {{ lightboxImages.length }}
+            </span>
+            <span v-if="currentLightboxMeta" class="lb-quality-tag" :class="{ ready: isLightboxHdReady }">
+              {{
+                isLightboxHdReady
+                  ? `✦ 高清原图 ${formatFileSize(currentLightboxMeta.origBytes)}`
+                  : isLightboxHdLoading
+                    ? `预览 ${formatFileSize(currentLightboxMeta.thumbBytes)} · 加载原图中…`
+                    : `预览图 ${formatFileSize(currentLightboxMeta.thumbBytes)}`
+              }}
+            </span>
           </div>
         </div>
       </Transition>
@@ -496,12 +564,27 @@ onBeforeUnmount(() => {
   bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.3rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.34rem 0.9rem;
   border-radius: 999px;
-  background: rgba(255, 253, 248, 0.16);
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #fffdf8;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-family: var(--vp-font-family-mono);
+  white-space: nowrap;
+}
+
+.lb-quality-tag {
+  font-size: 0.74rem;
+  color: rgba(203, 213, 225, 0.9);
+}
+
+.lb-quality-tag.ready {
+  color: #93c5fd;
 }
 
 .fade-enter-active,
